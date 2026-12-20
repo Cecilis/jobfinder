@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Conectar motores · JobFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Conectar motores de IA</h1>
+    <p class="muted">El asistente abre la página oficial de cada proveedor para obtener la key, guarda los datos, activa el motor y comprueba que responde.</p>
+  </div>
+  <button class="btn" type="button" id="btn-probar">Probar conexión</button>
+</div>
+<div id="resultado-prueba" class="muted"></div>
+
+<p class="muted">Nota: esto no es un login OAuth como el <code>connect</code> de OpenCode. Cada proveedor requeriría una app OAuth registrada a su nombre; aquí se usa el flujo de API key, que es lo que estas APIs permiten sin registro previo.</p>
+
+<div class="grid">
+{% for m in catalogo %}
+  {% set estado = motores|selectattr('id','equalto',m.id)|first %}
+  <section class="card conectar-card">
+    <div class="conectar-head">
+      <h2>{{ m.name }}</h2>
+      {% if estado and estado.active %}<span class="pill">Activo</span>
+      {% elif estado and estado.configured %}<span class="pill">Configurado</span>{% endif %}
+    </div>
+    <p class="muted">Estilo {{ m.style }} · modelo {{ m.model }}</p>
+    <div class="actions">
+      {% if m.key_url %}<button class="btn small" type="button" data-abrir="{{ m.key_url }}">Abrir página de clave ↗</button>{% endif %}
+      {% if m.docs_url %}<a class="btn small" href="{{ m.docs_url }}" target="_blank" rel="noopener">Docs ↗</a>{% endif %}
+    </div>
+    <form method="post" action="/conectar/guardar">
+      <input type="hidden" name="motor_id" value="{{ m.id }}">
+      <input type="hidden" name="motor_nombre" value="{{ m.name }}">
+      <input type="hidden" name="motor_style" value="{{ m.style }}">
+      <label>Base URL <input name="motor_base" value="{{ estado.base_url if estado else m.base_url }}"></label>
+      <label>Modelo <input name="motor_model" value="{{ estado.model if estado else m.model }}"></label>
+      {% if m.needs_key %}
+      <label>API key
+        <input type="password" name="motor_key" placeholder="{% if estado and estado.has_key %}Ya guardada: déjalo vacío para conservarla{% else %}Pega aquí la key{% endif %}">
+      </label>
+      {% else %}
+      <p class="muted">Este motor es local: no necesita clave.</p>
+      <input type="hidden" name="motor_key" value="">
+      {% endif %}
+      <button class="btn primary small" type="submit">Conectar y activar</button>
+    </form>
+    {% if estado and estado.configured %}
+    <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Desconectar {{ m.name }}?')">
+      <button class="btn small danger" type="submit">Desconectar</button>
+    </form>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+
+{% set extras = motores|rejectattr('id','in', catalogo|map(attribute='id')|list)|list %}
+{% if extras %}
+<section class="card">
+  <h2>Otros motores agregados</h2>
+  {% for m in extras %}
+  <div class="motor-item">
+    <div><strong>{{ m.name }}</strong> <code>{{ m.id }}</code><div class="muted">{{ m.style }} · {{ m.model }}</div></div>
+    <div class="actions">
+      <a class="btn small" href="/config">Editar</a>
+      <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Quitar {{ m.name }}?')">
+        <button class="btn small danger" type="submit">Desconectar</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-abrir]').forEach(b => b.addEventListener('click', () => {
+  window.open(b.dataset.abrir, '_blank', 'noopener');
+}));
+document.getElementById('btn-probar').addEventListener('click', async () => {
+  const out = document.getElementById('resultado-prueba');
+  const btn = document.getElementById('btn-probar');
+  btn.disabled = true; out.textContent = 'Probando...';
+  try {
+    const res = await fetch('/api/probar-ia', {method: 'POST'});
+    const data = await res.json();
+    out.className = data.ok ? 'flash' : 'flash error';
+    out.textContent = data.mensaje;
+  } catch (e) { out.className = 'flash error'; out.textContent = 'Error: ' + e.message; }
+  btn.disabled = false;
+});
+</script>
+{% endblock %}

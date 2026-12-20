@@ -14,6 +14,7 @@
     <a href="/perfil" class="{{ 'active' if active == 'perfil' }}">Mi data</a>
     <a href="/importar" class="{{ 'active' if active == 'importar' }}">Importar CV</a>
     <a href="/postulaciones" class="{{ 'active' if active == 'postulaciones' }}">Postulaciones</a>
+    <a href="/conectar" class="{{ 'active' if active == 'conectar' }}">Conectar IA</a>
     <a href="/config" class="{{ 'active' if active == 'config' }}">Configuración</a>
   </nav>
   <span class="badge {{ 'on' if ia.active.startswith(('openai','anthropic','ollama')) }}" title="Motor de IA activo">IA: {{ ia.active }}</span>

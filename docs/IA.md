@@ -108,6 +108,18 @@ Para hacerlo desde la interfaz en vez de a mano, los valores del formulario son 
 
 > `config.json` está excluido de Git. El repo solo contiene `config.example.json` como plantilla vacía, para no subir tu key.
 
+## Asistente «Conectar» y cómo desconectar
+
+En **Conectar IA** (`/conectar`) hay una tarjeta por cada motor (OpenAI, Anthropic, Gemini y Ollama):
+
+1. Pulsa **«Abrir página de clave ↗»**: se abre el sitio oficial donde se genera la API key.
+2. Pega la key, revisa base URL y modelo, y pulsa **«Conectar y activar»**. Si la key ya estaba guardada, déjala vacía para conservarla.
+3. Pulsa **«Probar conexión»** para verificar que el motor responde en JSON.
+
+Cada tarjeta con un motor configurado tiene un botón **«Desconectar»**: para los motores integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. En **Configuración** también puedes quitar motores personalizados con **«Eliminar»**.
+
+Este flujo **no es OAuth**: un `connect` como el de OpenCode requiere registrar una aplicación OAuth (client ID/secret) en cada proveedor. Lo que se implementa aquí es el flujo de API key, que es lo que estas APIs permiten sin registro previo. Los motores que añadas tú aparecen también en la lista y se pueden desconectar desde la misma página.
+
 ## Qué hace cada función con IA
 
 - **Extraer datos de una oferta**: convierte texto/URL en los campos estructurados de `oferta`.

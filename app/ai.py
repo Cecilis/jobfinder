@@ -74,6 +74,36 @@ BUILTIN_DEFAULTS: dict[str, tuple[str, str, str]] = {
     "ollama": ("ollama", "http://localhost:11434", "llama3.1"),
 }
 
+# Catálogo usado por el asistente "Conectar". Cada entrada sabe qué página abrir
+# para obtener la key y con qué valores precargar el formulario.
+PROVIDER_CATALOG: list[dict[str, Any]] = [
+    {
+        "id": "openai", "name": "OpenAI", "builtin": True, "style": "openai",
+        "key_url": "https://platform.openai.com/api-keys",
+        "docs_url": "https://platform.openai.com/docs/api-reference",
+        "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "needs_key": True,
+    },
+    {
+        "id": "anthropic", "name": "Anthropic", "builtin": True, "style": "anthropic",
+        "key_url": "https://console.anthropic.com/settings/keys",
+        "docs_url": "https://docs.anthropic.com/en/api/overview",
+        "base_url": "https://api.anthropic.com/v1", "model": "claude-3-5-haiku-latest", "needs_key": True,
+    },
+    {
+        "id": "gemini", "name": "Gemini", "builtin": False, "style": "openai",
+        "key_url": "https://aistudio.google.com/apikey",
+        "docs_url": "https://ai.google.dev/gemini-api/docs/openai",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "model": "gemini-helium", "needs_key": True,
+    },
+    {
+        "id": "ollama", "name": "Ollama (local)", "builtin": True, "style": "ollama",
+        "key_url": "https://ollama.com/download",
+        "docs_url": "https://docs.ollama.com/api",
+        "base_url": "http://localhost:11434", "model": "llama3.1", "needs_key": False,
+    },
+]
+
 
 def load_config() -> dict[str, Any]:
     path = CONFIG_PATH if CONFIG_PATH.exists() else EXAMPLE_PATH
@@ -181,6 +211,94 @@ def remove_custom_engine(item_id: str) -> None:
     if cfg.get("provider") == item_id:
         cfg["provider"] = "none"
     save_config(cfg)
+
+
+def connect_engine(values: dict[str, Any]) -> tuple[bool, str]:
+    """Guarda los datos de un motor (integrado o personalizado) y lo activa.
+
+    Si el motor ya existe se actualiza, así que el asistente «Conectar» se puede
+    volver a usar para cambiar la key o el modelo sin duplicar entradas.
+    """
+    cfg = load_config()
+    item_id = re.sub(r"[^a-z0-9_-]+", "-", str(values.get("id", "")).lower()).strip("-")
+    name = str(values.get("name") or item_id).strip()
+    style = str(values.get("style") or "openai").strip()
+    base_url = str(values.get("base_url") or "").strip().rstrip("/")
+    model = str(values.get("model") or "").strip()
+    key = str(values.get("api_key") or "").strip()
+    if not base_url or not model:
+        return False, "Faltan la URL base o el modelo."
+    if style not in {"openai", "anthropic", "ollama"}:
+        return False, "El estilo debe ser openai, anthropic u ollama."
+    if not item_id:
+        return False, "Falta el identificador del motor."
+
+    if item_id in BUILTIN_DEFAULTS:
+        section = cfg.setdefault(item_id, {})
+        section["api_key"] = key or str(section.get("api_key", ""))
+        section["model"] = model
+        section["base_url"] = base_url
+    else:
+        entry = {
+            "id": item_id, "name": name, "style": style,
+            "base_url": base_url, "model": model, "api_key": key,
+        }
+        for i, existing in enumerate(cfg.get("custom", [])):
+            if str(existing.get("id", "")) == item_id:
+                entry["api_key"] = key or str(existing.get("api_key", ""))
+                cfg["custom"][i] = entry
+                break
+        else:
+            cfg["custom"].append(entry)
+    cfg["provider"] = item_id
+    save_config(cfg)
+    return True, f"'{name}' conectado y activado."
+
+
+def disconnect_engine(item_id: str) -> None:
+    """Quita un motor: borra el personalizado o limpia la config del integrado."""
+    cfg = load_config()
+    if item_id in BUILTIN_DEFAULTS:
+        style, url, model = BUILTIN_DEFAULTS[item_id]
+        cfg[item_id] = {"api_key": "", "model": model, "base_url": url}
+    else:
+        cfg["custom"] = [x for x in cfg.get("custom", []) if str(x.get("id", "")) != item_id]
+    if cfg.get("provider") == item_id:
+        cfg["provider"] = "none"
+    save_config(cfg)
+
+
+def configured_engines() -> list[dict[str, Any]]:
+    """Motores dados de alta, para mostrarlos con opción de desconectar."""
+    cfg = load_config()
+    out: list[dict[str, Any]] = []
+    for entry in PROVIDER_CATALOG:
+        pid = entry["id"]
+        if entry["builtin"]:
+            section = cfg.get(pid, {}) or {}
+            has_key = bool(section.get("api_key"))
+            configured = has_key or pid == "ollama"
+        else:
+            found = next((x for x in cfg.get("custom", []) if str(x.get("id", "")) == pid), None)
+            if not found:
+                continue
+            has_key = bool(found.get("api_key"))
+            configured = True
+        out.append({**entry, "has_key": has_key, "configured": configured,
+                    "active": cfg.get("provider") == pid})
+    for extra in cfg.get("custom", []):
+        if any(e["id"] == str(extra.get("id", "")) for e in out):
+            continue
+        out.append({
+            "id": str(extra.get("id", "")), "name": str(extra.get("name") or extra.get("id")),
+            "builtin": False, "style": str(extra.get("style", "openai")),
+            "key_url": "", "docs_url": "",
+            "base_url": str(extra.get("base_url", "")), "model": str(extra.get("model", "")),
+            "needs_key": extra.get("style", "openai") != "ollama",
+            "has_key": bool(extra.get("api_key")), "configured": True,
+            "active": cfg.get("provider") == str(extra.get("id", "")),
+        })
+    return out
 
 
 def test_provider() -> dict[str, Any]:

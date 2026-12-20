@@ -100,3 +100,8 @@ legend { font-weight: 700; font-size: 14px; padding: 0 6px; }
 .motor-item { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; flex-wrap: wrap; }
 .motor-item .actions { margin: 0; }
 .motor-item code { font-size: 12px; }
+.conectar-card { margin-bottom: 0; }
+.conectar-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.conectar-head h2 { margin-bottom: 4px; }
+.conectar-card form { margin-top: 10px; }
+.conectar-card label { margin-bottom: 8px; }

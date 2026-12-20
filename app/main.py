@@ -421,3 +421,33 @@ def config_motor_usar(item_id: str):
 @app.post("/api/probar-ia")
 async def api_probar_ia():
     return JSONResponse(ai.test_provider())
+
+
+# ------------------------------------------------------------- conectar ----
+
+@app.get("/conectar", response_class=HTMLResponse)
+def conectar(request: Request, ok: str = "", error: str = ""):
+    return templates.TemplateResponse(request, "conectar.html", ctx(
+        request, active="conectar", catalogo=ai.PROVIDER_CATALOG,
+        motores=ai.configured_engines(), ok=ok, error=error))
+
+
+@app.post("/conectar/guardar")
+async def conectar_guardar(request: Request):
+    form = await request.form()
+    ok, msg = ai.connect_engine({
+        "id": form.get("motor_id", ""),
+        "name": form.get("motor_nombre", ""),
+        "style": form.get("motor_style", "openai"),
+        "base_url": form.get("motor_base", ""),
+        "model": form.get("motor_model", ""),
+        "api_key": form.get("motor_key", ""),
+    })
+    suffix = "ok" if ok else "error"
+    return RedirectResponse("/conectar?" + suffix + "=" + quote(msg), status_code=303)
+
+
+@app.post("/conectar/{item_id}/desconectar")
+def conectar_desconectar(item_id: str):
+    ai.disconnect_engine(item_id)
+    return RedirectResponse("/conectar?ok=Motor+desconectado", status_code=303)
