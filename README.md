@@ -12,7 +12,16 @@ Tus datos se quedan en tu máquina: SQLite en `data/jobfinder.db`, sin cuentas n
 - **Campos de la oferta**: fecha/hora de publicación, detalle, cargo, requisitos, idiomas, salario publicado, salario pedido, modalidad, país, países admitidos, estado y notas.
 - **Compatibilidad**: score 0–100, coincidencias, requisitos no encontrados y consejos.
 - **CV ATS** adaptado a cada oferta e idioma, en `.docx`, `.txt`, `.html` y `.md`.
-- **IA opcional**: funciona sin API key (reglas) y admite OpenAI, Anthropic u Ollama.
+- **IA opcional**: funciona sin API key (reglas) y admite OpenAI, Anthropic, Ollama y motores personalizados.
+
+## Requisitos
+
+- Python 3.10 o superior con `pip`.
+- Puerto 8000 libre en la máquina.
+- Internet solo para instalar dependencias la primera vez (y para motores de IA en la nube).
+- Opcional: API key (OpenAI/Anthropic/otro) u Ollama para usar IA. Sin nada de esto, la app funciona con reglas.
+
+Detalle completo y solución de problemas en [docs/INSTALACION.md](docs/INSTALACION.md).
 
 ## Inicio rápido
 
@@ -38,6 +47,7 @@ Requiere Python 3.10 o superior. La base de datos se crea automáticamente.
 
 | Documento | Contenido |
 |---|---|
+| [Requisitos e instalación](docs/INSTALACION.md) | Qué se necesita, instalación, verificación y problemas comunes. |
 | [Guía de uso](docs/USO.md) | Flujo paso a paso y consejos para escribir los logros. |
 | [Diccionario de datos](docs/CAMPOS.md) | Todas las tablas y campos de la base de datos. |
 | [Plantilla ATS](docs/ATS.md) | Reglas ATS aplicadas y cómo se personaliza sin inventar. |

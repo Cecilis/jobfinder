@@ -67,6 +67,14 @@ STOPWORDS = {
 
 # ---------------------------------------------------------------- config ----
 
+BUILTIN_DEFAULTS: dict[str, tuple[str, str, str]] = {
+    # proveedor: (estilo de API, URL base, modelo)
+    "openai": ("openai", "https://api.openai.com/v1", "gpt-4o-mini"),
+    "anthropic": ("anthropic", "https://api.anthropic.com/v1", "claude-3-5-haiku-latest"),
+    "ollama": ("ollama", "http://localhost:11434", "llama3.1"),
+}
+
+
 def load_config() -> dict[str, Any]:
     path = CONFIG_PATH if CONFIG_PATH.exists() else EXAMPLE_PATH
     try:
@@ -74,6 +82,9 @@ def load_config() -> dict[str, Any]:
     except (OSError, ValueError):
         cfg = {"provider": "none"}
     cfg.setdefault("provider", "none")
+    cfg.setdefault("custom", [])
+    if not isinstance(cfg["custom"], list):
+        cfg["custom"] = []
     return cfg
 
 
@@ -81,20 +92,109 @@ def save_config(cfg: dict[str, Any]) -> None:
     CONFIG_PATH.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def resolve_provider(cfg: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Devuelve la configuración normalizada del motor activo (integrado o personalizado)."""
+    cfg = cfg or load_config()
+    name = str(cfg.get("provider", "none"))
+    if name in BUILTIN_DEFAULTS:
+        style, default_url, default_model = BUILTIN_DEFAULTS[name]
+        p = cfg.get(name, {}) or {}
+        return {
+            "id": name,
+            "label": name.capitalize(),
+            "style": style,
+            "base_url": str(p.get("base_url") or default_url).rstrip("/"),
+            "model": str(p.get("model") or default_model),
+            "api_key": str(p.get("api_key") or ""),
+            "timeout": int(p.get("timeout") or (180 if style == "ollama" else 90)),
+            "custom": False,
+        }
+    for item in cfg.get("custom", []) or []:
+        if str(item.get("id", "")) == name:
+            return {
+                "id": name,
+                "label": str(item.get("name") or name),
+                "style": str(item.get("style") or "openai"),
+                "base_url": str(item.get("base_url") or "").rstrip("/"),
+                "model": str(item.get("model") or ""),
+                "api_key": str(item.get("api_key") or ""),
+                "timeout": int(item.get("timeout") or 90),
+                "custom": True,
+            }
+    return None
+
+
 def provider_status() -> dict[str, Any]:
     cfg = load_config()
     name = cfg.get("provider", "none")
-    key = ""
-    if name == "openai":
-        key = cfg.get("openai", {}).get("api_key", "")
-    elif name == "anthropic":
-        key = cfg.get("anthropic", {}).get("api_key", "")
-    active = name
-    if name in ("openai", "anthropic") and not key:
-        active = "none (falta API key)"
-    elif name == "ollama":
-        active = f"ollama ({cfg.get('ollama', {}).get('model', 'llama3.1')})"
-    return {"configured": name, "active": active, "has_key": bool(key), "config_path": str(CONFIG_PATH)}
+    p = resolve_provider(cfg)
+    if p is None:
+        active = "none (motor desconocido)" if name != "none" else "none"
+    elif p["style"] in ("openai", "anthropic") and not p["api_key"] and p["id"] != "ollama":
+        active = f"{p['label']} (falta API key)"
+    elif p["style"] == "ollama":
+        active = f"{p['label']} ({p['model']})"
+    else:
+        active = p["label"]
+    return {
+        "configured": name,
+        "active": active,
+        "has_key": bool(p and p["api_key"]),
+        "config_path": str(CONFIG_PATH),
+        "custom": cfg.get("custom", []),
+    }
+
+
+def add_custom_engine(values: dict[str, Any]) -> tuple[bool, str]:
+    """Agrega un motor personalizado compatible con alguna de las tres APIs soportadas."""
+    cfg = load_config()
+    raw_id = re.sub(r"[^a-z0-9_-]+", "-", str(values.get("id", "")).lower()).strip("-")
+    name = str(values.get("name", "")).strip()
+    style = str(values.get("style", "openai")).strip()
+    url = str(values.get("base_url", "")).strip().rstrip("/")
+    model = str(values.get("model", "")).strip()
+    if not url:
+        return False, "Falta la URL base (por ejemplo https://api.groq.com/openai/v1)."
+    if not model:
+        return False, "Falta el nombre del modelo."
+    if style not in {"openai", "anthropic", "ollama"}:
+        return False, "El estilo debe ser openai, anthropic u ollama."
+    item_id = raw_id or re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or f"custom-{len(cfg['custom']) + 1}"
+    ids = [str(x.get("id", "")) for x in cfg["custom"]] + list(BUILTIN_DEFAULTS)
+    if item_id in ids:
+        return False, f"Ya existe un motor con el identificador '{item_id}'."
+    cfg["custom"].append({
+        "id": item_id,
+        "name": name or item_id,
+        "style": style,
+        "base_url": url,
+        "api_key": str(values.get("api_key", "")),
+        "model": model,
+    })
+    save_config(cfg)
+    return True, f"Motor '{name or item_id}' agregado con el id '{item_id}'."
+
+
+def remove_custom_engine(item_id: str) -> None:
+    cfg = load_config()
+    cfg["custom"] = [x for x in cfg.get("custom", []) if str(x.get("id", "")) != item_id]
+    if cfg.get("provider") == item_id:
+        cfg["provider"] = "none"
+    save_config(cfg)
+
+
+def test_provider() -> dict[str, Any]:
+    """Prueba rápida del motor activo; nunca modifica datos del perfil."""
+    try:
+        result = _chat_json(
+            "Responde únicamente con un objeto JSON válido.",
+            'Devuelve exactamente {"ok": true, "saludo": "hola"}.',
+        )
+        if not isinstance(result, dict) or "ok" not in result:
+            raise ValueError("El motor respondió pero no con el JSON esperado")
+        return {"ok": True, "mensaje": "Conexión correcta. El motor responde en JSON."}
+    except Exception as exc:
+        return {"ok": False, "mensaje": f"No se pudo conectar: {exc}"}
 
 
 # ------------------------------------------------------------ proveedores ----
@@ -108,59 +208,61 @@ SYSTEM_GROUNDING = (
 
 
 def _chat_json(system: str, user: str) -> dict[str, Any]:
-    """Llama al proveedor configurado y devuelve un dict JSON."""
-    cfg = load_config()
-    name = cfg.get("provider", "none")
-    if name == "openai":
-        p = cfg.get("openai", {})
-        if not p.get("api_key"):
-            raise RuntimeError("Falta la API key de OpenAI")
-        resp = requests.post(
-            p.get("base_url", "https://api.openai.com/v1").rstrip("/") + "/chat/completions",
-            headers={"Authorization": f"Bearer {p['api_key']}", "Content-Type": "application/json"},
-            json={
-                "model": p.get("model", "gpt-4o-mini"),
-                "response_format": {"type": "json_object"},
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            },
-            timeout=90,
-        )
+    """Llama al motor configurado y devuelve un dict JSON.
+
+    Soporta tres estilos de API: OpenAI-compatible, Anthropic y Ollama. Cualquier
+    motor personalizado se mapea a uno de estos estilos desde la configuración.
+    """
+    p = resolve_provider()
+    if p is None or p["id"] == "none":
+        raise RuntimeError("Sin proveedor de IA configurado")
+    if not p["base_url"]:
+        raise RuntimeError("Falta la URL base del motor de IA")
+    if not p["model"]:
+        raise RuntimeError("Falta el nombre del modelo")
+    base, style = p["base_url"], p["style"]
+    timeout = p["timeout"]
+
+    if style == "openai":
+        payload: dict[str, Any] = {
+            "model": p["model"],
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        # Los motores personalizados no siempre soportan response_format; el prompt
+        # ya pide JSON explícitamente, así que solo lo enviamos al proveedor nativo.
+        if p["id"] == "openai":
+            payload["response_format"] = {"type": "json_object"}
+        headers = {"Content-Type": "application/json"}
+        if p["api_key"]:
+            headers["Authorization"] = f"Bearer {p['api_key']}"
+        resp = requests.post(base + "/chat/completions", headers=headers, json=payload, timeout=timeout)
+        resp.raise_for_status()
         data = resp.json()["choices"][0]["message"]["content"]
-    elif name == "anthropic":
-        p = cfg.get("anthropic", {})
-        if not p.get("api_key"):
-            raise RuntimeError("Falta la API key de Anthropic")
-        resp = requests.post(
-            p.get("base_url", "https://api.anthropic.com/v1").rstrip("/") + "/messages",
-            headers={
-                "x-api-key": p["api_key"],
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json",
-            },
-            json={
-                "model": p.get("model", "claude-3-5-haiku-latest"),
-                "max_tokens": 4096,
-                "system": system,
-                "messages": [{"role": "user", "content": user}],
-            },
-            timeout=90,
-        )
+    elif style == "anthropic":
+        headers = {
+            "x-api-key": p["api_key"] or "sin-key",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        resp = requests.post(base + "/messages", headers=headers, json={
+            "model": p["model"],
+            "max_tokens": 4096,
+            "system": system,
+            "messages": [{"role": "user", "content": user}],
+        }, timeout=timeout)
+        resp.raise_for_status()
         data = resp.json()["content"][0]["text"]
-    elif name == "ollama":
-        p = cfg.get("ollama", {})
-        resp = requests.post(
-            p.get("base_url", "http://localhost:11434").rstrip("/") + "/api/chat",
-            json={
-                "model": p.get("model", "llama3.1"),
-                "format": "json",
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "stream": False,
-            },
-            timeout=180,
-        )
+    elif style == "ollama":
+        resp = requests.post(base + "/api/chat", json={
+            "model": p["model"],
+            "format": "json",
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+        }, timeout=timeout)
+        resp.raise_for_status()
         data = resp.json()["message"]["content"]
     else:
-        raise RuntimeError("Sin proveedor de IA configurado")
+        raise RuntimeError(f"Estilo de API no soportado: {style}")
     return _extract_json(data)
 
 
