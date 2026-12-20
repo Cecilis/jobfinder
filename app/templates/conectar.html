@@ -4,77 +4,106 @@
 <div class="page-head">
   <div>
     <h1>Conectar motores de IA</h1>
-    <p class="muted">El asistente abre la página oficial de cada proveedor para obtener la key, guarda los datos, activa el motor y comprueba que responde.</p>
+    <p class="muted">Un solo formulario para todos: elige el motor, se rellenan sus datos y se activa.</p>
   </div>
   <button class="btn" type="button" id="btn-probar">Probar conexión</button>
 </div>
 <div id="resultado-prueba" class="muted"></div>
 
-<p class="muted">Nota: esto no es un login OAuth como el <code>connect</code> de OpenCode. Cada proveedor requeriría una app OAuth registrada a su nombre; aquí se usa el flujo de API key, que es lo que estas APIs permiten sin registro previo.</p>
-
-<div class="grid">
-{% for m in catalogo %}
-  {% set estado = motores|selectattr('id','equalto',m.id)|first %}
-  <section class="card conectar-card">
-    <div class="conectar-head">
-      <h2>{{ m.name }}</h2>
-      {% if estado and estado.active %}<span class="pill">Activo</span>
-      {% elif estado and estado.configured %}<span class="pill">Configurado</span>{% endif %}
-    </div>
-    <p class="muted">Estilo {{ m.style }} · modelo {{ m.model }}</p>
-    <div class="actions">
-      {% if m.key_url %}<button class="btn small" type="button" data-abrir="{{ m.key_url }}">Abrir página de clave ↗</button>{% endif %}
-      {% if m.docs_url %}<a class="btn small" href="{{ m.docs_url }}" target="_blank" rel="noopener">Docs ↗</a>{% endif %}
-    </div>
-    <form method="post" action="/conectar/guardar">
-      <input type="hidden" name="motor_id" value="{{ m.id }}">
-      <input type="hidden" name="motor_nombre" value="{{ m.name }}">
-      <input type="hidden" name="motor_style" value="{{ m.style }}">
-      <label>Base URL <input name="motor_base" value="{{ estado.base_url if estado else m.base_url }}"></label>
-      <label>Modelo <input name="motor_model" value="{{ estado.model if estado else m.model }}"></label>
-      {% if m.needs_key %}
-      <label>API key
-        <input type="password" name="motor_key" placeholder="{% if estado and estado.has_key %}Ya guardada: déjalo vacío para conservarla{% else %}Pega aquí la key{% endif %}">
-      </label>
-      {% else %}
-      <p class="muted">Este motor es local: no necesita clave.</p>
-      <input type="hidden" name="motor_key" value="">
-      {% endif %}
-      <button class="btn primary small" type="submit">Conectar y activar</button>
-    </form>
-    {% if estado and estado.configured %}
-    <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Desconectar {{ m.name }}?')">
-      <button class="btn small danger" type="submit">Desconectar</button>
-    </form>
-    {% endif %}
-  </section>
-{% endfor %}
-</div>
-
-{% set extras = motores|rejectattr('id','in', catalogo|map(attribute='id')|list)|list %}
-{% if extras %}
 <section class="card">
-  <h2>Otros motores agregados</h2>
-  {% for m in extras %}
-  <div class="motor-item">
-    <div><strong>{{ m.name }}</strong> <code>{{ m.id }}</code><div class="muted">{{ m.style }} · {{ m.model }}</div></div>
-    <div class="actions">
-      <a class="btn small" href="/config">Editar</a>
-      <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Quitar {{ m.name }}?')">
+  <h2>Datos del motor</h2>
+  <div class="row">
+    <label>Motor
+      <select id="motor">
+        {% for o in opciones %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="actions" style="align-self:end">
+      <button class="btn small" type="button" id="btn-abrir">Abrir página de clave ↗</button>
+      <a class="btn small" id="link-docs" href="#" target="_blank" rel="noopener">Documentación ↗</a>
+    </div>
+  </div>
+
+  <form method="post" action="/conectar/guardar">
+    <input type="hidden" name="motor_id" id="f-id">
+    <div class="row">
+      <label>Nombre visible <input name="motor_nombre" id="f-nombre"></label>
+      <label>Estilo de API
+        <select name="motor_style" id="f-style">
+          <option value="openai">OpenAI-compatible</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="ollama">Ollama</option>
+        </select>
+      </label>
+      <label>Base URL <input name="motor_base" id="f-base" required></label>
+      <label>Modelo <input name="motor_model" id="f-model" required></label>
+    </div>
+    <label>API key <span class="hint" id="pista-key"></span>
+      <input type="password" name="motor_key" id="f-key" autocomplete="off">
+    </label>
+    <button class="btn primary" type="submit">Conectar y activar</button>
+  </form>
+  <p class="muted">Deja la key vacía si ya estaba guardada: se conserva. Este flujo usa API key; un <code>connect</code> OAuth como el de OpenCode requiere una app registrada en cada proveedor.</p>
+</section>
+
+<section class="card">
+  <h2>Motores conectados</h2>
+  {% set activos = motores|selectattr('configured')|list %}
+  {% if activos %}
+  <div class="motor-list">
+    {% for m in activos %}
+    <div class="motor-item">
+      <div>
+        <strong>{{ m.name }}</strong> <code>{{ m.id }}</code>
+        {% if m.active %}<span class="pill">Activo</span>{% endif %}
+        <div class="muted">{{ m.style }} · {{ m.model }}</div>
+      </div>
+      <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Desconectar {{ m.name }}?')">
         <button class="btn small danger" type="submit">Desconectar</button>
       </form>
     </div>
+    {% endfor %}
   </div>
-  {% endfor %}
+  {% else %}
+  <p class="muted">No hay motores conectados. La app está en modo reglas.</p>
+  {% endif %}
 </section>
-{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-document.querySelectorAll('[data-abrir]').forEach(b => b.addEventListener('click', () => {
-  window.open(b.dataset.abrir, '_blank', 'noopener');
-}));
+const OPCIONES = {{ opciones|tojson }};
+const sel = document.getElementById('motor');
+const campos = {
+  id: document.getElementById('f-id'), nombre: document.getElementById('f-nombre'),
+  style: document.getElementById('f-style'), base: document.getElementById('f-base'),
+  model: document.getElementById('f-model'), key: document.getElementById('f-key')
+};
+const btnAbrir = document.getElementById('btn-abrir');
+const linkDocs = document.getElementById('link-docs');
+const pista = document.getElementById('pista-key');
+
+function cargar() {
+  const o = OPCIONES.find(x => x.id === sel.value) || {};
+  campos.id.value = o.id || '';
+  campos.nombre.value = o.name || '';
+  campos.style.value = o.style || 'openai';
+  campos.base.value = o.base_url || '';
+  campos.model.value = o.model || '';
+  campos.key.value = '';
+  campos.key.disabled = o.needs_key === false;
+  pista.textContent = o.needs_key === false
+    ? 'Este motor es local: no necesita clave.'
+    : (o.has_key ? 'Ya hay una key guardada; déjalo vacío para conservarla.' : 'Pega la key obtenida en la página del proveedor.');
+  btnAbrir.disabled = !o.key_url;
+  btnAbrir.dataset.url = o.key_url || '';
+  linkDocs.href = o.docs_url || '#';
+  linkDocs.style.display = o.docs_url ? '' : 'none';
+}
+sel.addEventListener('change', cargar);
+btnAbrir.addEventListener('click', () => { if (btnAbrir.dataset.url) window.open(btnAbrir.dataset.url, '_blank', 'noopener'); });
+cargar();
+
 document.getElementById('btn-probar').addEventListener('click', async () => {
   const out = document.getElementById('resultado-prueba');
   const btn = document.getElementById('btn-probar');

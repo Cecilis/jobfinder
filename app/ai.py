@@ -268,6 +268,42 @@ def disconnect_engine(item_id: str) -> None:
     save_config(cfg)
 
 
+def connect_options() -> list[dict[str, Any]]:
+    """Opciones del formulario único de Conectar, con los valores actuales."""
+    cfg = load_config()
+    out: list[dict[str, Any]] = []
+    for entry in PROVIDER_CATALOG:
+        item = dict(entry)
+        if entry["builtin"]:
+            section = cfg.get(entry["id"], {}) or {}
+            item["base_url"] = section.get("base_url") or entry["base_url"]
+            item["model"] = section.get("model") or entry["model"]
+            item["has_key"] = bool(section.get("api_key"))
+        else:
+            found = next((x for x in cfg.get("custom", []) if str(x.get("id", "")) == entry["id"]), None)
+            if found:
+                item["name"] = found.get("name") or entry["name"]
+                item["base_url"] = found.get("base_url") or entry["base_url"]
+                item["model"] = found.get("model") or entry["model"]
+                item["style"] = found.get("style") or entry["style"]
+                item["has_key"] = bool(found.get("api_key"))
+        out.append(item)
+    known = {x["id"] for x in out}
+    for extra in cfg.get("custom", []):
+        eid = str(extra.get("id", ""))
+        if eid in known:
+            continue
+        out.append({
+            "id": eid, "name": str(extra.get("name") or eid), "builtin": False,
+            "style": str(extra.get("style", "openai")),
+            "base_url": str(extra.get("base_url", "")), "model": str(extra.get("model", "")),
+            "key_url": "", "docs_url": "",
+            "needs_key": str(extra.get("style", "openai")) != "ollama",
+            "has_key": bool(extra.get("api_key")),
+        })
+    return out
+
+
 def configured_engines() -> list[dict[str, Any]]:
     """Motores dados de alta, para mostrarlos con opción de desconectar."""
     cfg = load_config()

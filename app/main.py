@@ -428,7 +428,7 @@ async def api_probar_ia():
 @app.get("/conectar", response_class=HTMLResponse)
 def conectar(request: Request, ok: str = "", error: str = ""):
     return templates.TemplateResponse(request, "conectar.html", ctx(
-        request, active="conectar", catalogo=ai.PROVIDER_CATALOG,
+        request, active="conectar", opciones=ai.connect_options(),
         motores=ai.configured_engines(), ok=ok, error=error))
 
 

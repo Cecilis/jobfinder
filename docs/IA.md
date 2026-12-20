@@ -110,13 +110,13 @@ Para hacerlo desde la interfaz en vez de a mano, los valores del formulario son 
 
 ## Asistente «Conectar» y cómo desconectar
 
-En **Conectar IA** (`/conectar`) hay una tarjeta por cada motor (OpenAI, Anthropic, Gemini y Ollama):
+En **Conectar IA** (`/conectar`) hay **un solo formulario** para todos los motores:
 
-1. Pulsa **«Abrir página de clave ↗»**: se abre el sitio oficial donde se genera la API key.
-2. Pega la key, revisa base URL y modelo, y pulsa **«Conectar y activar»**. Si la key ya estaba guardada, déjala vacía para conservarla.
-3. Pulsa **«Probar conexión»** para verificar que el motor responde en JSON.
+1. Elige el motor en el desplegable (OpenAI, Anthropic, Gemini, Ollama o cualquiera que hayas agregado). Los campos comunes —nombre, estilo de API, base URL y modelo— se rellenan automáticamente con los valores de ese motor.
+2. Pulsa **«Abrir página de clave ↗»**: se abre el sitio oficial donde se genera la API key. Si la key ya estaba guardada, déjala vacía para conservarla.
+3. Pulsa **«Conectar y activar»** y después **«Probar conexión»** para verificar que responde en JSON.
 
-Cada tarjeta con un motor configurado tiene un botón **«Desconectar»**: para los motores integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. En **Configuración** también puedes quitar motores personalizados con **«Eliminar»**.
+Debajo, la sección **«Motores conectados»** es solo una lista: cada motor tiene su botón **«Desconectar»**. Para los integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. En **Configuración** también puedes quitar motores personalizados con **«Eliminar»**.
 
 Este flujo **no es OAuth**: un `connect` como el de OpenCode requiere registrar una aplicación OAuth (client ID/secret) en cada proveedor. Lo que se implementa aquí es el flujo de API key, que es lo que estas APIs permiten sin registro previo. Los motores que añadas tú aparecen también en la lista y se pueden desconectar desde la misma página.
 
