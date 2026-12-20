@@ -55,6 +55,59 @@ Después de agregarlo usa **«Usar este»**, o selecciónalo en el desplegable y
 
 Nota: los motores personalizados con estilo OpenAI no envían `response_format`, porque no todos lo soportan; la instrucción de devolver JSON va en el prompt.
 
+## Ejemplo: Gemini en `config.json`
+
+`config.json` está en la raíz del proyecto (`D:\Aplicaciones\JobFinder_Workspace\config.json`). Ya viene con una entrada de Gemini lista; solo falta poner la key y activarla. Así debe quedar el archivo:
+
+```json
+{
+  "provider": "gemini",
+  "openai": {
+    "api_key": "",
+    "model": "gpt-4o-mini",
+    "base_url": "https://api.openai.com/v1"
+  },
+  "anthropic": {
+    "api_key": "",
+    "model": "claude-3-5-haiku-latest",
+    "base_url": "https://api.anthropic.com/v1"
+  },
+  "ollama": {
+    "model": "llama3.1",
+    "base_url": "http://localhost:11434"
+  },
+  "custom": [
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "style": "openai",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "api_key": "AIzaTU_API_KEY_AQUI",
+      "model": "gemini-helium"
+    }
+  ]
+}
+```
+
+Qué cambiar respecto a la configuración inicial:
+
+1. `"provider": "none"` → `"provider": "gemini"`. Ese valor debe coincidir con el `id` del motor. Si prefieres seguir en modo reglas, déjalo en `none`.
+2. `"api_key": ""` → pega tu key de <https://aistudio.google.com/apikey> (empieza por `AIza`).
+3. `"model"` → el ID exacto del modelo disponible para tu key. El ejemplo usa `gemini-helium`, que aparece en la documentación oficial. Para listar los tuyos:
+
+   ```bash
+   curl https://generativelanguage.googleapis.com/v1beta/openai/models \
+     -H "Authorization: Bearer AIzaTU_API_KEY_AQUI"
+   ```
+
+4. No añadas `/chat/completions` a `base_url`: la app lo agrega sola. Tampoco barra final.
+
+Tras guardar el archivo, recarga la página. La etiqueta de la barra superior debe mostrar `Gemini (gemini-helium)` y el botón **Probar conexión** debe responder «Conexión correcta». Si sale `400 INVALID_ARGUMENT`, el modelo no existe para tu key; cópialo de la lista del punto 3.
+
+Para hacerlo desde la interfaz en vez de a mano, los valores del formulario son los mismos: nombre `Gemini`, estilo **OpenAI-compatible**, base URL `https://generativelanguage.googleapis.com/v1beta/openai`, modelo y API key. Luego **Usar este** y **Probar conexión**.
+
+> `config.json` está excluido de Git. El repo solo contiene `config.example.json` como plantilla vacía, para no subir tu key.
+
 ## Qué hace cada función con IA
 
 - **Extraer datos de una oferta**: convierte texto/URL en los campos estructurados de `oferta`.
