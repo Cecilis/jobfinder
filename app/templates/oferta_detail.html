@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ oferta.titulo or 'Oferta' }} · JobFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ oferta.titulo or 'Sin título' }}</h1>
+    <p class="muted">{{ oferta.empresa or 'Sin empresa' }} · {% if oferta.fecha_publicacion %}Publicada: {{ oferta.fecha_publicacion }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/postulaciones/{{ oferta.id }}/editar">Editar</a>
+    <form method="post" action="/postulaciones/{{ oferta.id }}/analizar">
+      <button class="btn primary" type="submit">Analizar y generar CV</button>
+    </form>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div>
+    <section class="card">
+      <h2>Datos de la oferta</h2>
+      <dl class="kv">
+        <dt>Modalidad</dt><dd>{{ oferta.modalidad or '—' }}</dd>
+        <dt>Lugar (país)</dt><dd>{{ oferta.lugar_pais or '—' }}</dd>
+        <dt>Países admitidos</dt><dd>{{ oferta.paises_admitidos|join(', ') or '—' }}</dd>
+        <dt>Salario publicado</dt><dd>{{ oferta.salario_publicado or '—' }}</dd>
+        <dt>Salario pedido</dt><dd>{{ oferta.salario_candidato or '—' }}</dd>
+        <dt>Idiomas</dt><dd>{{ oferta.idiomas|join(', ') or '—' }}</dd>
+        <dt>Estado</dt><dd><span class="pill">{{ oferta.estado }}</span></dd>
+        <dt>URL</dt><dd>{% if oferta.url %}<a href="{{ oferta.url }}" target="_blank" rel="noopener">Abrir oferta ↗</a>{% else %}—{% endif %}</dd>
+      </dl>
+      {% if oferta.detalle %}
+      <h3>Detalle</h3><p class="pre">{{ oferta.detalle }}</p>
+      {% endif %}
+      {% if oferta.requisitos %}
+      <h3>Requisitos</h3><ul>{% for r in oferta.requisitos %}<li>{{ r }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if oferta.notas %}<h3>Notas</h3><p class="pre">{{ oferta.notas }}</p>{% endif %}
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>Compatibilidad</h2>
+      {% if oferta.compatibilidad is not none %}
+        <div class="big-score">{{ oferta.compatibilidad }}<small>%</small></div>
+        <div class="score-bar"><i style="width:{{ oferta.compatibilidad }}%"></i></div>
+        <p class="muted">Calculado con {{ analisis.metodo or '—' }}. Solo usa tus datos guardados.</p>
+      {% else %}
+        <p class="muted">Aún no analizada. Pulsa «Analizar y generar CV».</p>
+      {% endif %}
+      {% if analisis.coincidencias %}
+      <h3>Coincidencias</h3>
+      <div class="tags">{% for x in analisis.coincidencias %}<span class="tag ok">{{ x }}</span>{% endfor %}</div>
+      {% endif %}
+      {% if analisis.faltantes %}
+      <h3>No encontrado en tu perfil</h3>
+      <div class="tags">{% for x in analisis.faltantes %}<span class="tag warn">{{ x }}</span>{% endfor %}</div>
+      {% endif %}
+      {% if analisis.consejos %}
+      <h3>Consejos</h3><ul>{% for c in analisis.consejos %}<li>{{ c }}</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>CV generado</h2>
+      {% if cv_path %}
+        <p class="muted">Idioma: {{ oferta.cv_idioma or 'detectado' }} · Formato ATS (una columna, sin tablas).</p>
+        <div class="actions">
+          <a class="btn small" href="/postulaciones/{{ oferta.id }}/cv/txt" download>.txt</a>
+          <a class="btn small" href="/postulaciones/{{ oferta.id }}/cv/docx" download>.docx</a>
+          <a class="btn small" href="/postulaciones/{{ oferta.id }}/cv/html" target="_blank">.html (imprimir)</a>
+          <a class="btn small" href="/postulaciones/{{ oferta.id }}/cv/md" download>.md</a>
+        </div>
+        <details class="cv-preview"><summary>Ver contenido del CV</summary><pre class="cv-text">{{ cv_texto }}</pre></details>
+      {% else %}
+        <p class="muted">Todavía no hay CV para esta oferta.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<form method="post" action="/postulaciones/{{ oferta.id }}/eliminar" onsubmit="return confirm('¿Eliminar esta oferta y su CV?')">
+  <button class="btn small danger" type="submit">Eliminar oferta</button>
+</form>
+{% endblock %}

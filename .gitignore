@@ -1,0 +1,19 @@
+# Datos personales y artefactos generados (nunca subirlos)
+data/
+
+# Configuración local con posibles API keys
+config.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Editores / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

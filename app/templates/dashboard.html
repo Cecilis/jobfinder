@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Inicio · JobFinder{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Tu carrera, ordenada y lista para postular</h1>
+  <p>Guarda tu experiencia, afínala con calma y genera un CV que destaca lo relevante de cada oferta, sin inventar nada.</p>
+  <div class="actions">
+    <a class="btn primary" href="/postulaciones/nueva">+ Nueva postulación</a>
+    <a class="btn" href="/perfil">Editar mi data</a>
+    <a class="btn" href="/importar">Importar un CV</a>
+  </div>
+</section>
+
+<div class="grid">
+  <div class="card stat">
+    <span class="num">{{ counts.experiencias }}</span>
+    <span class="label">experiencias guardadas</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{{ counts.ofertas }}</span>
+    <span class="label">ofertas registradas</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{{ ia.active }}</span>
+    <span class="label">motor de IA</span>
+  </div>
+</div>
+
+<h2>Últimas postulaciones</h2>
+{% if ofertas %}
+<div class="card table-wrap">
+  <table>
+    <thead><tr><th>Cargo</th><th>Empresa</th><th>Modalidad</th><th>País</th><th>Compat.</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for o in ofertas %}
+      <tr>
+        <td><a href="/postulaciones/{{ o.id }}">{{ o.titulo or 'Sin título' }}</a></td>
+        <td>{{ o.empresa or '—' }}</td>
+        <td>{{ o.modalidad or '—' }}</td>
+        <td>{{ o.lugar_pais or '—' }}</td>
+        <td>{% if o.compatibilidad is not none %}<strong>{{ o.compatibilidad }}%</strong>{% else %}—{% endif %}</td>
+        <td><span class="pill">{{ o.estado }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card empty">Todavía no hay postulaciones. <a href="/postulaciones/nueva">Registra la primera</a> pegando el texto de una oferta o su URL.</div>
+{% endif %}
+{% endblock %}

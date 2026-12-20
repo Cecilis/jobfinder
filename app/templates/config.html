@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Configuración · JobFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Configuración de IA</h1><p class="muted">Elige un proveedor para extraer ofertas y generar CVs con mejor redacción. Sin proveedor, la app funciona con reglas y no inventa nada.</p></div>
+</div>
+
+<section class="card">
+  <h2>Proveedor activo: <code>{{ ia.active }}</code></h2>
+  <form method="post" action="/config/guardar">
+    <label>Motor
+      <select name="provider">
+        {% for p in ['none', 'openai', 'anthropic', 'ollama'] %}
+        <option value="{{ p }}" {{ 'selected' if config.provider == p }}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <fieldset><legend>OpenAI</legend>
+      <div class="row">
+        <label>API key <input type="password" name="openai_key" value="{{ config.openai.api_key }}"></label>
+        <label>Modelo <input name="openai_model" value="{{ config.openai.model }}"></label>
+        <label>Base URL <input name="openai_base" value="{{ config.openai.base_url }}"></label>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Anthropic</legend>
+      <div class="row">
+        <label>API key <input type="password" name="anthropic_key" value="{{ config.anthropic.api_key }}"></label>
+        <label>Modelo <input name="anthropic_model" value="{{ config.anthropic.model }}"></label>
+        <label>Base URL <input name="anthropic_base" value="{{ config.anthropic.base_url }}"></label>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Ollama (local, gratis)</legend>
+      <div class="row">
+        <label>Modelo <input name="ollama_model" value="{{ config.ollama.model }}"></label>
+        <label>Base URL <input name="ollama_base" value="{{ config.ollama.base_url }}"></label>
+      </div>
+    </fieldset>
+
+    <button class="btn primary" type="submit">Guardar configuración</button>
+  </form>
+  <p class="muted">La configuración se guarda en <code>config.json</code>. Nunca compartas tu API key.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Importar CV · JobFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Importar un CV</h1><p class="muted">Sube un CV antiguo (.txt, .docx o .pdf) para precargar tu data. Luego revísala y afínala.</p></div>
+  <a class="btn" href="/perfil">← Mi data</a>
+</div>
+
+<section class="card">
+  <form method="post" action="/importar" enctype="multipart/form-data">
+    <label>Archivo <input type="file" name="archivo" accept=".txt,.md,.docx,.pdf" required></label>
+    <button class="btn primary" type="submit">Importar</button>
+  </form>
+</section>
+
+{% if resultado %}
+<section class="card">
+  <h2>Vista previa de lo extraído</h2>
+  <p class="muted">Se agregará solo lo que aún no tengas repetido. Nada se inventa.</p>
+  <div class="detail-grid">
+    <div>
+      <h3>Perfil</h3>
+      <dl class="kv">
+        {% for k, v in resultado.profile.items() %}<dt>{{ k }}</dt><dd>{{ v or '—' }}</dd>{% endfor %}
+      </dl>
+      <h3>Experiencia ({{ resultado.experiencias|length }})</h3>
+      {% for e in resultado.experiencias %}
+        <p><strong>{{ e.cargo }}</strong> {{ e.fecha_inicio }} {{ e.fecha_fin }}</p>
+        <ul>{% for l in e.logros %}<li>{{ l }}</li>{% endfor %}</ul>
+      {% endfor %}
+    </div>
+    <div>
+      <h3>Habilidades</h3><p>{{ resultado.skills|map(attribute='nombre')|join(', ') or '—' }}</p>
+      <h3>Idiomas</h3><p>{{ resultado.idiomas|map(attribute='nombre')|join(', ') or '—' }}</p>
+      <h3>Educación</h3><p>{{ resultado.educacion|map(attribute='titulo')|join(', ') or '—' }}</p>
+      <h3>Secciones detectadas</h3><p>{{ resultado.sections_encontradas|join(', ') or '—' }}</p>
+    </div>
+  </div>
+  <form method="post" action="/importar/{{ import_id }}/aplicar">
+    <button class="btn primary" type="submit">Aplicar a mi perfil</button>
+    <a class="btn" href="/importar">Cancelar</a>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

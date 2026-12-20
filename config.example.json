@@ -1,0 +1,17 @@
+{
+  "provider": "none",
+  "openai": {
+    "api_key": "",
+    "model": "gpt-4o-mini",
+    "base_url": "https://api.openai.com/v1"
+  },
+  "anthropic": {
+    "api_key": "",
+    "model": "claude-3-5-haiku-latest",
+    "base_url": "https://api.anthropic.com/v1"
+  },
+  "ollama": {
+    "model": "llama3.1",
+    "base_url": "http://localhost:11434"
+  }
+}

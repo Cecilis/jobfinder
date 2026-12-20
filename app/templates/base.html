@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}JobFinder{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">Job<span>Finder</span></a>
+  <nav>
+    <a href="/" class="{{ 'active' if active == 'inicio' }}">Inicio</a>
+    <a href="/perfil" class="{{ 'active' if active == 'perfil' }}">Mi data</a>
+    <a href="/importar" class="{{ 'active' if active == 'importar' }}">Importar CV</a>
+    <a href="/postulaciones" class="{{ 'active' if active == 'postulaciones' }}">Postulaciones</a>
+    <a href="/config" class="{{ 'active' if active == 'config' }}">Configuración</a>
+  </nav>
+  <span class="badge {{ 'on' if ia.active.startswith(('openai','anthropic','ollama')) }}" title="Motor de IA activo">IA: {{ ia.active }}</span>
+</header>
+
+<main class="wrap">
+  {% if ok %}<div class="flash">✓ {{ ok }}</div>{% endif %}
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">JobFinder · tus datos se guardan en <code>data/jobfinder.db</code></footer>
+<script src="/static/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
