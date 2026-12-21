@@ -14,6 +14,28 @@
   </form>
 </section>
 
+{% if pendientes %}
+<section class="card">
+  <div class="card-head"><h2>Vistas previas guardadas</h2><span class="pill">{{ pendientes|length }}</span></div>
+  <p class="muted">Se conservan aunque reinicies la app. Se eliminan solas a los 30 días.</p>
+  <div class="motor-list">
+    {% for p in pendientes %}
+    <div class="motor-item">
+      <div>
+        <strong>{{ p.nombre or 'Sin nombre' }}</strong> <span class="muted">{{ p.creado }}</span>
+        <div class="muted">{{ p.experiencias }} experiencias · {{ p.metodo }}</div>
+      </div>
+      <div class="actions">
+        <a class="btn small" href="/importar/{{ p.id }}">Ver</a>
+        <form method="post" action="/importar/{{ p.id }}/aplicar"><button class="btn small primary" type="submit">Aplicar</button></form>
+        <form method="post" action="/importar/{{ p.id }}/descartar" onsubmit="return confirm('¿Descartar esta vista previa?')"><button class="btn small danger" type="submit">Descartar</button></form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if resultado %}
 <section class="card">
   <div class="card-head">

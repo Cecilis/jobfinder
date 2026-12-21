@@ -20,7 +20,7 @@ Entra en **Mi data** (`/perfil`) y completa, en este orden:
 
 4. **Habilidades, idiomas, educación y certificaciones**. El orden importa: el generador prioriza lo que coincide con la oferta.
 
-> ¿Ya tienes un CV? Usa **Importar CV**. Sube un `.txt`, `.docx` o `.pdf`, revisa la vista previa y pulsa *Aplicar a mi perfil*. Luego afínalo a mano.
+> ¿Ya tienes un CV? Usa **Importar CV**. Sube un `.txt`, `.docx` o `.pdf`, revisa la vista previa y pulsa *Aplicar a mi perfil*. Luego afínalo a mano. Si reinicias la app antes de aplicar, la vista previa sigue disponible en *Vistas previas guardadas* (se conserva 30 días).
 
 ### Afinar un logro
 

@@ -54,4 +54,10 @@ Catálogos auxiliares con `titulo/nombre`, institución/emisor, fechas, nivel y 
 
 ## `importacion`
 
-Almacena temporalmente el resultado de un CV subido mientras se muestra la vista previa. Se elimina al aplicarlo.
+Guarda el resultado de un CV subido mientras se muestra la vista previa. **Persiste entre reinicios**: las vistas previas aparecen en *Importar CV → Vistas previas guardadas* y pueden verse, aplicarse o descartarse. Se eliminan al aplicarlas, al descartarlas o automáticamente a los 30 días.
+
+| Campo | Descripción |
+|---|---|
+| `id` | Identificador de la vista previa (está en la URL `/importar/<id>`). |
+| `data` | JSON con el resultado estructurado del CV. |
+| `created_at` | Fecha de creación; se usa para la limpieza a los 30 días. |

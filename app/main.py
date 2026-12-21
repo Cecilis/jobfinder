@@ -24,13 +24,30 @@ CV_DIR = BASE_DIR / "data" / "cv"
 for d in (UPLOADS_DIR, CV_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-_imports: dict[str, dict[str, Any]] = {}
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
+    # Las vistas previas abandonadas se conservan 30 días y luego se limpian.
+    with db.db() as conn:
+        conn.execute("DELETE FROM importacion WHERE created_at < datetime('now', '-30 days')")
     yield
+
+
+def _pendientes() -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for row in db.get_all("importacion", "created_at DESC"):
+        try:
+            data = json.loads(row["data"])
+        except (ValueError, TypeError):
+            continue
+        perfil = data.get("profile") or {}
+        out.append({
+            "id": row["id"], "creado": row["created_at"],
+            "nombre": perfil.get("nombre", ""),
+            "experiencias": len(data.get("experiencias") or []),
+            "metodo": data.get("metodo", "reglas"),
+        })
+    return out
 
 
 app = FastAPI(title="JobFinder", lifespan=lifespan)
@@ -150,8 +167,23 @@ def seccion_eliminar(table: str, item_id: int, tab: str = "personal"):
 # ------------------------------------------------------------ importar CV ----
 
 @app.get("/importar", response_class=HTMLResponse)
-def importar(request: Request):
-    return templates.TemplateResponse(request, "importar.html", ctx(request, active="perfil", resultado=None))
+def importar(request: Request, ok: str = "", error: str = ""):
+    return templates.TemplateResponse(request, "importar.html", ctx(
+        request, active="perfil", resultado=None, pendientes=_pendientes(), ok=ok, error=error))
+
+
+@app.get("/importar/{import_id}", response_class=HTMLResponse)
+def importar_ver(request: Request, import_id: str):
+    fila = db.get_one("importacion", import_id)
+    if not fila:
+        return RedirectResponse("/importar?error=Vista+previa+no+encontrada", status_code=303)
+    try:
+        data = json.loads(fila["data"])
+    except (ValueError, TypeError):
+        return RedirectResponse("/importar?error=Vista+previa+da%C3%B1ada", status_code=303)
+    return templates.TemplateResponse(request, "importar.html", ctx(
+        request, active="perfil", resultado=data, import_id=import_id,
+        metodo=data.get("metodo", "reglas"), pendientes=_pendientes()))
 
 
 @app.post("/importar", response_class=HTMLResponse)
@@ -159,14 +191,16 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
     suffix = Path(archivo.filename or "").suffix.lower()
     if suffix not in {".txt", ".md", ".docx", ".pdf"}:
         return templates.TemplateResponse(request, "importar.html", ctx(
-            request, active="perfil", resultado=None, error="Formato no soportado. Usa .txt, .docx o .pdf."))
+            request, active="perfil", resultado=None, pendientes=_pendientes(),
+            error="Formato no soportado. Usa .txt, .docx o .pdf."))
     dest = UPLOADS_DIR / f"{uuid.uuid4().hex}{suffix}"
     dest.write_bytes(await archivo.read())
     try:
         texto = parsers.extract_text(dest)
     except Exception as exc:
         return templates.TemplateResponse(request, "importar.html", ctx(
-            request, active="perfil", resultado=None, error=f"No se pudo importar: {exc}"))
+            request, active="perfil", resultado=None, pendientes=_pendientes(),
+            error=f"No se pudo importar: {exc}"))
 
     motor = ai.resolve_provider()
     data = None
@@ -179,17 +213,22 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
         data = parsers.parse_cv(texto)
 
     import_id = uuid.uuid4().hex
-    _imports[import_id] = data
+    db.insert("importacion", {"id": import_id, "data": json.dumps(data, ensure_ascii=False)})
     return templates.TemplateResponse(request, "importar.html", ctx(
         request, active="perfil", resultado=data, import_id=import_id,
-        metodo=data.get("metodo", "reglas")))
+        metodo=data.get("metodo", "reglas"), pendientes=_pendientes()))
 
 
 @app.post("/importar/{import_id}/aplicar")
 def importar_aplicar(import_id: str):
-    data = _imports.get(import_id)
-    if not data:
-        return RedirectResponse("/importar", status_code=303)
+    fila = db.get_one("importacion", import_id)
+    if not fila:
+        return RedirectResponse("/importar?error=La+vista+previa+ya+no+existe", status_code=303)
+    try:
+        data = json.loads(fila["data"])
+    except (ValueError, TypeError):
+        db.delete("importacion", import_id)
+        return RedirectResponse("/importar?error=Vista+previa+da%C3%B1ada", status_code=303)
     perfil = data.get("profile", {})
     actual = db.get_profile()
     merged = {k: (actual.get(k) or perfil.get(k, "")) for k in
@@ -215,8 +254,14 @@ def importar_aplicar(import_id: str):
                 values["orden"] = len(db.get_all(table)) + 1
                 db.insert(table, values)
                 existing[table].add(key)
-    _imports.pop(import_id, None)
+    db.delete("importacion", import_id)
     return RedirectResponse("/perfil?ok=Datos+del+CV+importados.+Rev%C3%ADsalos+y+af%C3%ADnalos", status_code=303)
+
+
+@app.post("/importar/{import_id}/descartar")
+def importar_descartar(import_id: str):
+    db.delete("importacion", import_id)
+    return RedirectResponse("/importar?ok=Vista+previa+descartada", status_code=303)
 
 
 # ---------------------------------------------------------------- postulaciones ----
