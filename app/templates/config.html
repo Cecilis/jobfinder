@@ -46,40 +46,13 @@
   <p class="muted">Se guarda en <code>config.json</code> (excluido de Git). No compartas tu key.</p>
 </section>
 
-<details class="card add">
-  <summary>Agregar motor manualmente (avanzado)</summary>
-  <form method="post" action="/config/motores/agregar">
-    <div class="row">
-      <label>Nombre <input name="motor_nombre" placeholder="Ej. OpenRouter" required></label>
-      <label>ID <input name="motor_id" placeholder="se genera si se deja vacío"></label>
-      <label>Estilo
-        <select name="motor_style">
-          <option value="openai">OpenAI-compatible</option>
-          <option value="anthropic">Anthropic</option>
-          <option value="ollama">Ollama</option>
-        </select>
-      </label>
-      <label>Modelo <input name="motor_model" required></label>
-      <label>Base URL <input name="motor_base" placeholder="https://…" required></label>
-      <label>API key <input type="password" name="motor_key"></label>
-    </div>
-    <button class="btn primary small" type="submit">Agregar motor</button>
-  </form>
-  {% if custom %}
-  <h3>Motores manuales</h3>
-  <div class="motor-list">
-    {% for m in custom %}
-    <div class="motor-item">
-      <div><strong>{{ m.name }}</strong> <code>{{ m.id }}</code><div class="muted">{{ m.style }} · {{ m.model }} · {{ m.base_url }}</div></div>
-      <div class="actions">
-        <form method="post" action="/config/motores/{{ m.id }}/usar"><button class="btn small" type="submit">Usar</button></form>
-        <form method="post" action="/config/motores/{{ m.id }}/eliminar" onsubmit="return confirm('¿Eliminar?')"><button class="btn small danger" type="submit">Eliminar</button></form>
-      </div>
-    </div>
-    {% endfor %}
+<section class="card tight">
+  <div class="card-head">
+    <h2>Motores personalizados</h2>
+    <a class="btn small primary" href="/conectar">Gestionar en Conectar IA →</a>
   </div>
-  {% endif %}
-</details>
+  <p class="muted">Altas, cambios de key/modelo, activación y borrado se hacen en un solo lugar: <a href="/conectar">Conectar IA</a>.</p>
+</section>
 {% endblock %}
 
 {% block scripts %}

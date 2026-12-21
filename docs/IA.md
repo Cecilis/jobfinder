@@ -16,7 +16,9 @@ La app tiene una capa desacoplada (`app/ai.py`). Puedes cambiar de proveedor sin
 
 ## Agregar otros motores de IA
 
-En **Configuración → Agregar otro motor de IA** puedes registrar servicios adicionales sin tocar el código. Se guardan en el array `custom` de `config.json`:
+Todo se gestiona en un solo sitio: **Conectar IA** (`/conectar`). **Ajustes** solo guarda el proveedor activo y los campos de los motores integrados; no tiene formulario de altas.
+
+Al conectar un motor personalizado se guarda en el array `custom` de `config.json`:
 
 ```json
 {
@@ -51,7 +53,7 @@ Ejemplos de URL base según el estilo:
 - **Anthropic-compatible**: `https://api.anthropic.com/v1` o un proxy que implemente `/messages`.
 - **Ollama-compatible**: `http://localhost:11434` o un servidor remoto que exponga `/api/chat`.
 
-Después de agregarlo usa **«Usar este»**, o selecciónalo en el desplegable y guarda. El botón **«Probar conexión»** comprueba que el motor responde en JSON antes de usarlo en serio. Para quitarlo, pulsa **«Eliminar»**; si era el activo, la app vuelve a `none`.
+En **Conectar IA**, elige el motor en el desplegable, pega la key y pulsa **«Conectar y activar»**. El botón **«Probar conexión»** verifica que responde en JSON. Para quitarlo, pulsa **«Desconectar»** en la lista de motores conectados; si era el activo, la app vuelve a `none`.
 
 Nota: los motores personalizados con estilo OpenAI no envían `response_format`, porque no todos lo soportan; la instrucción de devolver JSON va en el prompt.
 
@@ -116,7 +118,7 @@ En **Conectar IA** (`/conectar`) hay **un solo formulario** para todos los motor
 2. Pulsa **«Abrir página de clave ↗»**: se abre el sitio oficial donde se genera la API key. Si la key ya estaba guardada, déjala vacía para conservarla.
 3. Pulsa **«Conectar y activar»** y después **«Probar conexión»** para verificar que responde en JSON.
 
-Debajo, la sección **«Motores conectados»** es solo una lista: cada motor tiene su botón **«Desconectar»**. Para los integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. En **Configuración** también puedes quitar motores personalizados con **«Eliminar»**.
+Debajo, la sección **«Motores conectados»** es solo una lista: cada motor tiene su botón **«Desconectar»**. Para los integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. No hay otros lugares para dar de alta o quitar motores: todo está en **Conectar IA**.
 
 Este flujo **no es OAuth**: un `connect` como el de OpenCode requiere registrar una aplicación OAuth (client ID/secret) en cada proveedor. Lo que se implementa aquí es el flujo de API key, que es lo que estas APIs permiten sin registro previo. Los motores que añadas tú aparecen también en la lista y se pueden desconectar desde la misma página.
 

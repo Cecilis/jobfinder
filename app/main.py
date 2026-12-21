@@ -390,37 +390,6 @@ async def config_guardar(request: Request):
     return RedirectResponse("/config?ok=Configuraci%C3%B3n+guardada", status_code=303)
 
 
-@app.post("/config/motores/agregar")
-async def config_motor_agregar(request: Request):
-    form = await request.form()
-    ok, msg = ai.add_custom_engine({
-        "id": form.get("motor_id", ""),
-        "name": form.get("motor_nombre", ""),
-        "style": form.get("motor_style", "openai"),
-        "base_url": form.get("motor_base", ""),
-        "api_key": form.get("motor_key", ""),
-        "model": form.get("motor_model", ""),
-    })
-    suffix = "ok" if ok else "error"
-    return RedirectResponse("/config?" + suffix + "=" + quote(msg), status_code=303)
-
-
-@app.post("/config/motores/{item_id}/eliminar")
-def config_motor_eliminar(item_id: str):
-    ai.remove_custom_engine(item_id)
-    return RedirectResponse("/config?ok=Motor+eliminado", status_code=303)
-
-
-@app.post("/config/motores/{item_id}/usar")
-def config_motor_usar(item_id: str):
-    cfg = ai.load_config()
-    if any(str(x.get("id", "")) == item_id for x in cfg.get("custom", [])):
-        cfg["provider"] = item_id
-        ai.save_config(cfg)
-        return RedirectResponse("/config?ok=Motor+activado", status_code=303)
-    return RedirectResponse("/config?error=Motor+no+encontrado", status_code=303)
-
-
 @app.post("/api/probar-ia")
 async def api_probar_ia():
     return JSONResponse(ai.test_provider())
