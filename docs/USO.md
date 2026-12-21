@@ -47,6 +47,19 @@ Abre la oferta guardada y pulsa **Analizar y generar CV**. La app:
 
 Los archivos quedan en `data/cv/<id>.txt`, `.md`, `.docx` y `.html`. Desde la página de la oferta puedes descargarlos o ver el contenido. Para enviar, usa preferiblemente **`.docx`** o el **`.html` impreso a PDF**.
 
-## 4. Ir afinando
+Cada análisis guarda además una **versión** del CV en la base de datos, asociada a esa oferta. En **Versiones del CV** puedes ver el historial (`v1`, `v2`…), descargar cualquier versión en `.docx`/`.txt`/`.html` o **restaurarla** sin volver a llamar a la IA y sin gastar key.
+
+## 4. Descubrir marcadores
+
+En **Marcadores** (o desde la oferta, *Descubrir marcadores*):
+
+1. Elige la oferta (opcional) y pulsa **Generar preguntas**. La app pregunta por proyectos, herramientas, resultados medibles y experiencia que el CV no muestra.
+2. Responde en texto libre: largo o corto, sin formato. Guarda las respuestas.
+3. Pulsa **Extraer marcadores**. La IA propone datos concretos, pero **solo se guardan los que aparecen literalmente en tus respuestas**.
+4. Acepta o descarta cada marcador. Los aceptados se incorporan al CV y al análisis de compatibilidad de esa oferta.
+
+Esto permite mejorar el CV sin inventar: no se añade nada que no hayas escrito tú, pero se expresa desde la perspectiva de lo que el reclutador y el ATS necesitan ver.
+
+## 5. Ir afinando
 
 Vuelve a **Mi data** cuando quieras: cualquier cambio que hagas se reflejará en los nuevos CVs que generes. Las ofertas ya analizadas conservan su CV anterior hasta que pulses *Analizar* de nuevo.

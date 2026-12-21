@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Versiones del CV · JobFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Versiones del CV</h1>
+    <div class="sub">{{ oferta.titulo or 'Oferta' }} · {{ versiones|length }} versión(es) guardada(s)</div>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/postulaciones/{{ oferta.id }}">← Oferta</a>
+    <form method="post" action="/postulaciones/{{ oferta.id }}/analizar">
+      <button class="btn primary" type="submit">Generar versión nueva</button>
+    </form>
+  </div>
+</div>
+
+<p class="muted">Cada análisis guarda una copia de este CV para esta oferta. Puedes descargar cualquier versión o restaurarla sin volver a llamar a la IA.</p>
+
+{% if versiones %}
+<section class="card table-wrap">
+  <table>
+    <thead><tr><th>Versión</th><th>Fecha</th><th>Idioma</th><th>Método</th><th>Compat.</th><th>Descargar</th><th></th></tr></thead>
+    <tbody>
+    {% for v in versiones %}
+      <tr>
+        <td><strong>{{ v.marca or ('v' ~ v.id) }}</strong></td>
+        <td>{{ v.created_at }}</td>
+        <td>{{ v.idioma }}</td>
+        <td><span class="pill {{ 'ok' if v.metodo == 'IA' }}">{{ v.metodo }}</span></td>
+        <td>{% if v.compatibilidad is not none %}{{ v.compatibilidad }}%{% else %}—{% endif %}</td>
+        <td>
+          <div class="actions">
+            <a class="btn small" href="/postulaciones/{{ oferta.id }}/versiones/{{ v.id }}/cv/docx" download>.docx</a>
+            <a class="btn small" href="/postulaciones/{{ oferta.id }}/versiones/{{ v.id }}/cv/txt" download>.txt</a>
+            <a class="btn small" href="/postulaciones/{{ oferta.id }}/versiones/{{ v.id }}/cv/html" target="_blank">.html</a>
+          </div>
+        </td>
+        <td>
+          <div class="actions">
+            <form method="post" action="/postulaciones/{{ oferta.id }}/versiones/{{ v.id }}/restaurar"><button class="btn small" type="submit">Restaurar</button></form>
+            <form method="post" action="/postulaciones/{{ oferta.id }}/versiones/{{ v.id }}/eliminar" onsubmit="return confirm('¿Eliminar esta versión?')"><button class="btn small danger" type="submit">×</button></form>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<div class="card empty">Aún no hay versiones. Pulsa «Generar versión nueva».</div>
+{% endif %}
+{% endblock %}

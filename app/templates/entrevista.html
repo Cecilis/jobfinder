@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Descubrir marcadores · JobFinder{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Descubrir marcadores</h1>
+    <div class="sub">Preguntas para sacar a la luz experiencia que tu CV no muestra. Respondes con tus palabras; solo se guarda lo que escribas.</div>
+  </div>
+  <a class="btn" href="/perfil">← Mi data</a>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Nueva entrevista</h2></div>
+  <form method="post" action="/entrevista/generar" class="actions">
+    <label style="margin:0">Oferta (opcional)
+      <select name="oferta_id" style="width:auto;min-width:220px">
+        <option value="0">Sin oferta concreta</option>
+        {% for o in ofertas %}<option value="{{ o.id }}" {{ 'selected' if oferta and oferta.id == o.id }}>{{ o.titulo or 'Oferta ' ~ o.id }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn primary" type="submit">Generar preguntas</button>
+  </form>
+</section>
+
+{% if preguntas %}
+<section class="card">
+  <div class="card-head">
+    <h2>Preguntas</h2>
+    <span class="pill">{{ preguntas|selectattr('respuesta')|list|length }}/{{ preguntas|length }} respondidas</span>
+  </div>
+  <form method="post" action="/entrevista/guardar">
+    <input type="hidden" name="oferta_id" value="{{ oferta.id if oferta else 0 }}">
+    {% for p in preguntas %}
+    <label>
+      <strong>{{ loop.index }}. {{ p.pregunta }}</strong>
+      <textarea name="respuesta_{{ p.id }}" rows="3" placeholder="Responde con tus palabras: qué hiciste, con qué y qué resultado. Largo o corto, como prefieras.">{{ p.respuesta or '' }}</textarea>
+    </label>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn primary" type="submit">Guardar respuestas</button>
+      <button class="btn" type="submit" form="extraer-form" formmethod="post">Extraer marcadores</button>
+    </div>
+  </form>
+  <form id="extraer-form" method="post" action="/entrevista/extraer">
+    <input type="hidden" name="oferta_id" value="{{ oferta.id if oferta else 0 }}">
+  </form>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2>Marcadores detectados</h2><span class="pill">{{ marcadores|length }}</span></div>
+  <p class="muted">Cada marcador cita literalmente tu respuesta. Los aceptados se usan en el CV. Si el texto no aparece en lo que escribiste, se descarta.</p>
+  {% if marcadores %}
+  <div class="motor-list">
+    {% for m in marcadores %}
+    <div class="motor-item">
+      <div>
+        <strong>{{ m.texto }}</strong> <span class="pill {{ 'ok' if m.aceptado else '' }}">{{ 'activo' if m.aceptado else 'descartado' }}</span>
+        <div class="muted">{{ m.tipo }} · evidencia: «{{ m.evidencia }}»</div>
+      </div>
+      <div class="actions">
+        <form method="post" action="/marcador/{{ m.id }}/aceptar"><button class="btn small" type="submit">{{ 'Descartar' if m.aceptado else 'Aceptar' }}</button></form>
+        <form method="post" action="/marcador/{{ m.id }}/eliminar"><button class="btn small danger" type="submit">×</button></form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">Todavía no hay marcadores. Responde las preguntas y pulsa «Extraer marcadores».</p>{% endif %}
+</section>
+{% endblock %}

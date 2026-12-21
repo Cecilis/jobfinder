@@ -114,6 +114,40 @@ CREATE TABLE IF NOT EXISTS importacion (
     data           TEXT NOT NULL DEFAULT '{}',
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Cada oferta conserva su propia versión del CV (historial).
+CREATE TABLE IF NOT EXISTS cv_version (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    oferta_id      INTEGER NOT NULL,
+    idioma         TEXT NOT NULL DEFAULT 'es',
+    metodo         TEXT NOT NULL DEFAULT '',
+    compatibilidad INTEGER,
+    marca          TEXT NOT NULL DEFAULT '',
+    datos          TEXT NOT NULL DEFAULT '{}',
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Preguntas de descubrimiento y respuestas del candidato.
+CREATE TABLE IF NOT EXISTS entrevista (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    oferta_id      INTEGER,
+    pregunta       TEXT NOT NULL DEFAULT '',
+    respuesta      TEXT NOT NULL DEFAULT '',
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Marcadores literales extraídos de las respuestas.
+CREATE TABLE IF NOT EXISTS marcador (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    entrevista_id  INTEGER,
+    oferta_id      INTEGER,
+    texto          TEXT NOT NULL DEFAULT '',
+    tipo           TEXT NOT NULL DEFAULT 'logro',
+    cargo_id       INTEGER,
+    evidencia      TEXT NOT NULL DEFAULT '',
+    aceptado       INTEGER NOT NULL DEFAULT 1,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 # Tablas donde se guardan listas como JSON.
@@ -223,8 +257,11 @@ def update(table: str, item_id: int, values: dict[str, Any]) -> None:
     sets = [f"{k} = ?" for k in data]
     params = list(data.values()) + [item_id]
     with db() as conn:
+        cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        if "updated_at" in cols:
+            sets.append("updated_at = datetime('now')")
         conn.execute(
-            f"UPDATE {table} SET {', '.join(sets)}, updated_at = datetime('now') WHERE id = ?",
+            f"UPDATE {table} SET {', '.join(sets)} WHERE id = ?",
             params,
         )
 

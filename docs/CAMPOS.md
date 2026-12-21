@@ -52,6 +52,30 @@ Catálogos auxiliares con `titulo/nombre`, institución/emisor, fechas, nivel y 
 | `cv_path`, `cv_idioma` | Ruta base del CV generado e idioma usado. |
 | `notas` | Notas personales sobre la postulación. |
 
+## `cv_version`
+
+Una fila por cada CV generado, **por oferta** (historial de versiones).
+
+| Campo | Descripción |
+|---|---|
+| `oferta_id` | Oferta a la que pertenece esta versión. |
+| `idioma`, `metodo`, `compatibilidad` | Idioma del CV, `IA`/`reglas` y score calculado. |
+| `marca` | Etiqueta visible (`v1`, `v2 · con marcadores`…). |
+| `datos` | JSON con la estructura generada; permite regenerar archivos sin IA. |
+| `created_at` | Fecha de la versión. |
+
+## `entrevista` y `marcador`
+
+| Tabla / campo | Descripción |
+|---|---|
+| `entrevista.oferta_id` | Oferta asociada a la pregunta (0 = general). |
+| `entrevista.pregunta` / `respuesta` | Pregunta generada y respuesta libre del candidato. |
+| `marcador.texto` | Dato concreto extraído, copiado literalmente de una respuesta. |
+| `marcador.tipo` | `logro` o `skill`. |
+| `marcador.cargo_id` | Experiencia a la que se asocia en el CV (opcional). |
+| `marcador.evidencia` | Frase literal de la respuesta de la que sale. |
+| `marcador.aceptado` | Si está activo y se usa en el CV. |
+
 ## `importacion`
 
 Guarda el resultado de un CV subido mientras se muestra la vista previa. **Persiste entre reinicios**: las vistas previas aparecen en *Importar CV → Vistas previas guardadas* y pueden verse, aplicarse o descartarse. Se eliminan al aplicarlas, al descartarlas o automáticamente a los 30 días.

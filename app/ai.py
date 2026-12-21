@@ -799,6 +799,86 @@ def _rule_analyze(profile, experiencias, job, skills) -> dict[str, Any]:
     }
 
 
+# --------------------------------------------- descubrir marcadores ----
+
+QUESTIONS_SYSTEM = SYSTEM_GROUNDING + (
+    " Genera preguntas de entrevista para descubrir experiencia que el CV no muestra. "
+    "Devuelve exactamente {\"preguntas\":[\"...\"]} con 6 a 8 preguntas en español, "
+    "concretas y abiertas. Basate en los datos del perfil y en los requisitos que faltan "
+    "de la oferta. Pregunta por proyectos concretos, herramientas usadas, resultados "
+    "medibles, alcance y decisiones técnicas. No pidas inventar nada."
+)
+
+
+def generate_questions(
+    profile: dict[str, Any],
+    experiencias: list[dict[str, Any]],
+    skills: list[dict[str, Any]],
+    job: dict[str, Any] | None = None,
+    faltantes: list[str] | None = None,
+) -> list[str]:
+    job = job or {}
+    payload = {
+        "titulo": profile.get("titulo", ""),
+        "resumen": profile.get("resumen", ""),
+        "cargos": [e.get("cargo", "") for e in experiencias],
+        "habilidades": [s.get("nombre", "") for s in skills],
+        "oferta": {"titulo": job.get("titulo", ""), "requisitos": job.get("requisitos", []) or []},
+        "faltantes_en_perfil": faltantes or [],
+    }
+    try:
+        result = _chat_json(QUESTIONS_SYSTEM, json.dumps(payload, ensure_ascii=False))
+        preguntas = [str(x).strip() for x in result.get("preguntas", []) if str(x).strip()]
+        if len(preguntas) >= 3:
+            return preguntas[:8]
+    except Exception:
+        pass
+    # Respaldo: preguntas genéricas pero concretas.
+    out: list[str] = []
+    for falta in (faltantes or [])[:4]:
+        out.append(f"¿Has trabajado con {falta}? Cuéntame un proyecto concreto y qué hiciste tú.")
+    for e in experiencias[:2]:
+        out.append(f"En tu puesto de {e.get('cargo', '')}, ¿qué resultado medible lograste y cómo lo conseguiste?")
+    out.append("¿Hay logros o proyectos que hayas dejado fuera del CV por parecer secundarios?")
+    out.append("¿Qué decisiones técnicas tomaste y por qué?")
+    return out[:8]
+
+
+MARKERS_SYSTEM = SYSTEM_GROUNDING + (
+    " Extrae marcadores de las respuestas del candidato. Devuelve exactamente: "
+    "{\"marcadores\":[{\"texto\":\"...\",\"tipo\":\"logro\",\"cargo_id\":0,\"evidencia\":\"...\"}]}. "
+    "tipo debe ser 'logro' (acción/resultado) o 'skill' (tecnología/herramienta/competencia). "
+    "texto = el dato concreto, copiado literalmente de la respuesta. "
+    "evidencia = la frase exacta de la respuesta de la que sale. "
+    "cargo_id = el id del cargo relacionado, o 0. No inventes ni parafrasees."
+)
+
+
+def extract_markers(answers: list[dict[str, Any]], cargos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    try:
+        result = _chat_json(MARKERS_SYSTEM, json.dumps({
+            "cargos": [{"id": c.get("id"), "cargo": c.get("cargo", "")} for c in cargos],
+            "respuestas": answers,
+        }, ensure_ascii=False))
+        out: list[dict[str, Any]] = []
+        for item in result.get("marcadores", []) or []:
+            if not isinstance(item, dict):
+                continue
+            texto = str(item.get("texto", "")).strip()
+            evidencia = str(item.get("evidencia", "")).strip()
+            if not texto or not evidencia:
+                continue
+            cargo_id = item.get("cargo_id", 0)
+            out.append({
+                "texto": texto, "evidencia": evidencia,
+                "tipo": "skill" if str(item.get("tipo", "")).lower() in ("skill", "skills", "habilidad") else "logro",
+                "cargo_id": int(cargo_id) if str(cargo_id).isdigit() else 0,
+            })
+        return out
+    except Exception:
+        return []
+
+
 # ---------------------------------------------------- adaptar el CV ----
 
 TAILOR_SYSTEM = SYSTEM_GROUNDING + (

@@ -363,16 +363,33 @@ def oferta_analizar(item_id: int):
     if not oferta:
         return RedirectResponse("/postulaciones", status_code=303)
     perfil = db.get_profile()
-    exps = db.get_all("experiencia")
-    skills = db.get_all("skill")
+    exps = [dict(e) for e in db.get_all("experiencia")]
+    skills = [dict(s) for s in db.get_all("skill")]
+
+    # Los marcadores aceptados (globales o de esta oferta) entran como datos literales.
+    marcadores = [
+        m for m in db.get_all("marcador", "id DESC")
+        if m.get("aceptado") and (not m.get("oferta_id") or m["oferta_id"] == item_id)
+    ]
+    for m in marcadores:
+        if m.get("tipo") == "skill":
+            skills.append({"nombre": m["texto"], "categoria": "Marcador", "nivel": ""})
+        else:
+            objetivo = next((e for e in exps if e["id"] == m.get("cargo_id")), None)
+            if objetivo is None and exps:
+                objetivo = exps[0]
+            if objetivo is None:
+                objetivo = {"id": 0, "cargo": "Competencias adicionales", "logros": [], "skills": []}
+                exps.append(objetivo)
+            objetivo.setdefault("logros", []).append(m["texto"])
+
     analisis = ai.analyze_match(perfil, exps, oferta, skills)
 
     lang = oferta.get("cv_idioma") or ai.detect_language(
         " ".join([oferta.get("titulo", ""), oferta.get("detalle", "")]))
     motor = ai.resolve_provider()
-    tailored = None
-    if motor and motor["id"] != "none":
-        tailored = ai.tailor_cv(perfil, exps, skills, oferta)
+    con_ia = bool(motor and motor["id"] != "none")
+    tailored = ai.tailor_cv(perfil, exps, skills, oferta) if con_ia else None
     generated = cvlib.build_cv(
         perfil, exps, db.get_all("educacion"), db.get_all("idioma"),
         db.get_all("certificacion"), skills, oferta, lang, tailored,
@@ -392,6 +409,15 @@ def oferta_analizar(item_id: int):
         "analisis": analisis,
         "cv_path": rel,
         "cv_idioma": lang,
+    })
+    num = len([v for v in db.get_all("cv_version", "id DESC") if v["oferta_id"] == item_id]) + 1
+    db.insert("cv_version", {
+        "oferta_id": item_id,
+        "idioma": lang,
+        "metodo": "IA" if con_ia else "reglas",
+        "compatibilidad": analisis.get("score", 0),
+        "marca": f"v{num}" + (" · con marcadores" if marcadores else ""),
+        "datos": json.dumps(generated, ensure_ascii=False),
     })
     return RedirectResponse(f"/postulaciones/{item_id}?ok=An%C3%A1lisis+y+CV+generados", status_code=303)
 
@@ -413,6 +439,163 @@ def oferta_cv(item_id: int, fmt: str):
     if fmt == "html":
         return HTMLResponse(path.read_text(encoding="utf-8"))
     return FileResponse(path, media_type=media, filename=name)
+
+
+# -------------------------------------------------- versiones del CV ----
+
+@app.get("/postulaciones/{item_id}/versiones", response_class=HTMLResponse)
+def versiones(request: Request, item_id: int, ok: str = "", error: str = ""):
+    oferta = db.get_one("oferta", item_id)
+    if not oferta:
+        return RedirectResponse("/postulaciones", status_code=303)
+    historial = [v for v in db.get_all("cv_version", "id DESC") if v["oferta_id"] == item_id]
+    return templates.TemplateResponse(request, "versiones.html", ctx(
+        request, active="postulaciones", oferta=oferta, versiones=historial, ok=ok, error=error))
+
+
+@app.get("/postulaciones/{item_id}/versiones/{version_id}/cv/{fmt}")
+def version_cv(item_id: int, version_id: int, fmt: str):
+    version = db.get_one("cv_version", version_id)
+    if not version or version["oferta_id"] != item_id or fmt not in ("txt", "md", "html", "docx"):
+        return PlainTextResponse("Versión no disponible", status_code=404)
+    generado = json.loads(version["datos"])
+    base = CV_DIR / f"v{version_id}"
+    media = {
+        "txt": "text/plain; charset=utf-8", "md": "text/markdown; charset=utf-8",
+        "html": "text/html; charset=utf-8",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }[fmt]
+    if fmt == "txt":
+        base.with_suffix(".txt").write_text(cvlib.to_text(generado), encoding="utf-8")
+    elif fmt == "md":
+        base.with_suffix(".md").write_text(cvlib.to_markdown(generado), encoding="utf-8")
+    elif fmt == "html":
+        base.with_suffix(".html").write_text(cvlib.to_html(generado), encoding="utf-8")
+    else:
+        cvlib.to_docx(generado, base.with_suffix(".docx"))
+    path = base.with_suffix("." + fmt)
+    if fmt == "html":
+        return HTMLResponse(path.read_text(encoding="utf-8"))
+    return FileResponse(path, media_type=media, filename=f"CV_{item_id}_{version['marca']}.{fmt}")
+
+
+@app.post("/postulaciones/{item_id}/versiones/{version_id}/restaurar")
+def version_restaurar(item_id: int, version_id: int):
+    version = db.get_one("cv_version", version_id)
+    if not version or version["oferta_id"] != item_id:
+        return RedirectResponse(f"/postulaciones/{item_id}/versiones", status_code=303)
+    generado = json.loads(version["datos"])
+    base = CV_DIR / str(item_id)
+    base.with_suffix(".txt").write_text(cvlib.to_text(generado), encoding="utf-8")
+    base.with_suffix(".md").write_text(cvlib.to_markdown(generado), encoding="utf-8")
+    base.with_suffix(".html").write_text(cvlib.to_html(generado), encoding="utf-8")
+    try:
+        cvlib.to_docx(generado, base.with_suffix(".docx"))
+    except Exception:
+        pass
+    rel = str(base.relative_to(BASE_DIR)).replace("\\", "/")
+    db.update("oferta", item_id, {
+        "cv_path": rel, "cv_idioma": version["idioma"],
+        "compatibilidad": version["compatibilidad"],
+    })
+    return RedirectResponse(f"/postulaciones/{item_id}?ok=Versi%C3%B3n+restaurada", status_code=303)
+
+
+@app.post("/postulaciones/{item_id}/versiones/{version_id}/eliminar")
+def version_eliminar(item_id: int, version_id: int):
+    db.delete("cv_version", version_id)
+    for fmt in ("txt", "md", "html", "docx"):
+        p = CV_DIR / f"v{version_id}.{fmt}"
+        if p.exists():
+            p.unlink()
+    return RedirectResponse(f"/postulaciones/{item_id}/versiones?ok=Versi%C3%B3n+eliminada", status_code=303)
+
+
+# ------------------------------------------------------------- entrevista ----
+
+@app.get("/entrevista", response_class=HTMLResponse)
+def entrevista(request: Request, oferta_id: int = 0, ok: str = "", error: str = ""):
+    oferta = db.get_one("oferta", oferta_id) if oferta_id else None
+    preguntas = db.get_all("entrevista", "id DESC")
+    if oferta_id:
+        preguntas = [p for p in preguntas if p["oferta_id"] == oferta_id]
+    marcadores = db.get_all("marcador", "id DESC")
+    return templates.TemplateResponse(request, "entrevista.html", ctx(
+        request, active="entrevista", oferta=oferta, ofertas=db.get_all("oferta", "fecha_captura DESC, id DESC"),
+        preguntas=preguntas, marcadores=marcadores, ok=ok, error=error))
+
+
+@app.post("/entrevista/generar")
+async def entrevista_generar(request: Request):
+    form = await request.form()
+    oferta_id = int(str(form.get("oferta_id", "0")) or 0)
+    oferta = db.get_one("oferta", oferta_id) if oferta_id else None
+    perfil = db.get_profile()
+    exps = db.get_all("experiencia")
+    skills = db.get_all("skill")
+    faltantes = []
+    if oferta:
+        analisis = oferta.get("analisis") or {}
+        faltantes = analisis.get("faltantes") or []
+    preguntas = ai.generate_questions(perfil, exps, skills, oferta, faltantes)
+    for p in preguntas:
+        db.insert("entrevista", {"oferta_id": oferta_id or None, "pregunta": p, "respuesta": ""})
+    return RedirectResponse(f"/entrevista?oferta_id={oferta_id}&ok=Preguntas+generadas", status_code=303)
+
+
+@app.post("/entrevista/guardar")
+async def entrevista_guardar(request: Request):
+    form = await request.form()
+    oferta_id = int(str(form.get("oferta_id", "0")) or 0)
+    for key, value in form.multi_items():
+        if key.startswith("respuesta_"):
+            pid = key.replace("respuesta_", "")
+            if pid.isdigit():
+                db.update("entrevista", int(pid), {"respuesta": str(value)})
+    return RedirectResponse(f"/entrevista?oferta_id={oferta_id}&ok=Respuestas+guardadas", status_code=303)
+
+
+@app.post("/entrevista/extraer")
+async def entrevista_extraer(request: Request):
+    form = await request.form()
+    oferta_id = int(str(form.get("oferta_id", "0")) or 0)
+    preguntas = db.get_all("entrevista", "id DESC")
+    if oferta_id:
+        preguntas = [p for p in preguntas if p["oferta_id"] == oferta_id]
+    respondidas = [p for p in preguntas if str(p.get("respuesta", "")).strip()]
+    if not respondidas:
+        return RedirectResponse(f"/entrevista?oferta_id={oferta_id}&error=Responde+al+menos+una+pregunta", status_code=303)
+    answers = [{"id": p["id"], "pregunta": p["pregunta"], "respuesta": p["respuesta"]} for p in respondidas]
+    candidatos = ai.extract_markers(answers, db.get_all("experiencia"))
+    textos_respuesta = " ".join(p["respuesta"].casefold() for p in respondidas)
+    guardados = 0
+    for m in candidatos:
+        texto, evidencia = m["texto"], m["evidencia"]
+        # Solo se aceptan marcadores literalmente presentes en lo que escribió el candidato.
+        if texto.casefold() not in evidencia.casefold() or evidencia.casefold() not in textos_respuesta:
+            continue
+        db.insert("marcador", {
+            "entrevista_id": respondidas[0]["id"], "oferta_id": oferta_id or None,
+            "texto": texto, "tipo": m["tipo"], "cargo_id": m.get("cargo_id") or None,
+            "evidencia": evidencia, "aceptado": 1,
+        })
+        guardados += 1
+    return RedirectResponse(
+        f"/entrevista?oferta_id={oferta_id}&ok={guardados}+marcadores+extra%C3%ADdos", status_code=303)
+
+
+@app.post("/marcador/{item_id}/aceptar")
+def marcador_aceptar(item_id: int):
+    m = db.get_one("marcador", item_id)
+    if m:
+        db.update("marcador", item_id, {"aceptado": 0 if m.get("aceptado") else 1})
+    return RedirectResponse("/entrevista?ok=Marcador+actualizado", status_code=303)
+
+
+@app.post("/marcador/{item_id}/eliminar")
+def marcador_eliminar(item_id: int):
+    db.delete("marcador", item_id)
+    return RedirectResponse("/entrevista?ok=Marcador+eliminado", status_code=303)
 
 
 # ----------------------------------------------------------------- config ----

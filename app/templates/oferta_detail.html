@@ -8,6 +8,8 @@
   </div>
   <div class="actions">
     <a class="btn" href="/postulaciones/{{ oferta.id }}/editar">Editar</a>
+    <a class="btn" href="/postulaciones/{{ oferta.id }}/versiones">Versiones del CV</a>
+    <a class="btn" href="/entrevista?oferta_id={{ oferta.id }}">Descubrir marcadores</a>
     <form method="post" action="/postulaciones/{{ oferta.id }}/analizar">
       <button class="btn primary" type="submit">Analizar y generar CV</button>
     </form>
