@@ -9,15 +9,14 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/">Job<span>Finder</span></a>
-  <nav>
+  <nav class="nav">
     <a href="/" class="{{ 'active' if active == 'inicio' }}">Inicio</a>
     <a href="/perfil" class="{{ 'active' if active == 'perfil' }}">Mi data</a>
-    <a href="/importar" class="{{ 'active' if active == 'importar' }}">Importar CV</a>
-    <a href="/postulaciones" class="{{ 'active' if active == 'postulaciones' }}">Postulaciones</a>
+    <a href="/postulaciones" class="{{ 'active' if active == 'postulaciones' }}">Ofertas</a>
     <a href="/conectar" class="{{ 'active' if active == 'conectar' }}">Conectar IA</a>
-    <a href="/config" class="{{ 'active' if active == 'config' }}">Configuración</a>
+    <a href="/config" class="{{ 'active' if active == 'config' }}">Ajustes</a>
   </nav>
-  <span class="badge {{ 'on' if ia.active.startswith(('openai','anthropic','ollama')) }}" title="Motor de IA activo">IA: {{ ia.active }}</span>
+  <a class="chip {{ 'on' if not ia.active.startswith('none') }}" href="/conectar" title="Motor de IA activo — cambiar">{{ ia.active }}</a>
 </header>
 
 <main class="wrap">
@@ -26,7 +25,7 @@
   {% block content %}{% endblock %}
 </main>
 
-<footer class="footer">JobFinder · tus datos se guardan en <code>data/jobfinder.db</code></footer>
+<footer class="footer">JobFinder · datos locales en <code>data/jobfinder.db</code> · <a href="/docs">API</a></footer>
 <script src="/static/app.js"></script>
 {% block scripts %}{% endblock %}
 </body>

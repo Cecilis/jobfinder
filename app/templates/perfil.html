@@ -1,39 +1,52 @@
 {% extends "base.html" %}
 {% block title %}Mi data · JobFinder{% endblock %}
+{% set t = tab or 'personal' %}
 
-{% macro simple_card(item, table, fields) %}
+{% macro simple_item(item, table, fields, t) %}
 <form class="card item" method="post" action="/seccion/{{ table }}/guardar">
   <input type="hidden" name="id" value="{{ item.id }}">
+  <input type="hidden" name="tab" value="{{ t }}">
+  <div class="item-head">
+    <strong>{{ item[fields[0]] or 'Sin título' }}</strong>
+    <div class="actions">
+      <button class="btn small" type="submit">Guardar</button>
+      <button class="btn small danger" type="submit" form="del-{{ table }}-{{ item.id }}" formmethod="post">Eliminar</button>
+    </div>
+  </div>
   <div class="row">
     {% for f in fields %}
-    <label>{{ f|replace('_',' ')|title }}
-      <input type="text" name="{{ f }}" value="{{ item[f] or '' }}">
-    </label>
+    <label>{{ f|replace('_',' ')|title }}<input name="{{ f }}" value="{{ item[f] or '' }}"></label>
     {% endfor %}
   </div>
-  <div class="item-actions">
-    <button class="btn small" type="submit">Guardar</button>
-    <button class="btn small danger" type="submit" form="del-{{ table }}-{{ item.id }}" formaction="/seccion/{{ table }}/{{ item.id }}/eliminar" formmethod="post">Eliminar</button>
-  </div>
 </form>
-<form id="del-{{ table }}-{{ item.id }}" method="post" action="/seccion/{{ table }}/{{ item.id }}/eliminar"></form>
+<form id="del-{{ table }}-{{ item.id }}" method="post" action="/seccion/{{ table }}/{{ item.id }}/eliminar?tab={{ t }}"></form>
 {% endmacro %}
 
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Mi data</h1>
-    <p class="muted">Este es el origen de la verdad. Afinar aquí hace que cada CV generado sea mejor.</p>
+    <div class="sub">Fuente de verdad de tus CVs. Afinar aquí mejora cada postulación.</div>
   </div>
-  <a class="btn" href="/importar">Importar desde un CV</a>
+  <a class="btn" href="/importar">Importar CV</a>
 </div>
 
-<section class="card">
-  <h2>Datos personales</h2>
-  <form method="post" action="/perfil/guardar">
+<nav class="tabs">
+  <button class="tab" data-tab="personal">Personal</button>
+  <button class="tab" data-tab="experiencia">Experiencia <span class="count">{{ experiencias|length }}</span></button>
+  <button class="tab" data-tab="educacion">Educación <span class="count">{{ educacion|length }}</span></button>
+  <button class="tab" data-tab="skills">Habilidades <span class="count">{{ skills|length }}</span></button>
+  <button class="tab" data-tab="idiomas">Idiomas <span class="count">{{ idiomas|length }}</span></button>
+  <button class="tab" data-tab="certs">Certificaciones <span class="count">{{ certificaciones|length }}</span></button>
+</nav>
+
+<section class="tab-panel" data-tab="personal">
+  <form class="card" method="post" action="/perfil/guardar">
+    <input type="hidden" name="tab" value="personal">
+    <div class="card-head"><h2>Datos personales</h2><button class="btn primary small" type="submit">Guardar</button></div>
     <div class="row">
       <label>Nombre <input name="nombre" value="{{ profile.nombre or '' }}" placeholder="Nombre y apellido"></label>
-      <label>Título profesional <input name="titulo" value="{{ profile.titulo or '' }}" placeholder="Ej. Desarrollador Backend"></label>
+      <label>Título profesional <input name="titulo" value="{{ profile.titulo or '' }}" placeholder="Ej. Backend Developer"></label>
       <label>Email <input name="email" value="{{ profile.email or '' }}"></label>
       <label>Teléfono <input name="telefono" value="{{ profile.telefono or '' }}"></label>
       <label>Ubicación <input name="ubicacion" value="{{ profile.ubicacion or '' }}"></label>
@@ -41,61 +54,57 @@
       <label>GitHub <input name="github" value="{{ profile.github or '' }}"></label>
       <label>Web <input name="web" value="{{ profile.web or '' }}"></label>
     </div>
-    <label>Resumen profesional
-      <textarea name="resumen" rows="4" placeholder="Escribe aquí tu resumen. Usa palabras concretas: años de experiencia, stack, tipo de proyectos.">{{ profile.resumen or '' }}</textarea>
+    <label>Resumen profesional <span class="hint">palabras concretas: años, stack, tipo de proyectos</span>
+      <textarea name="resumen" rows="3">{{ profile.resumen or '' }}</textarea>
     </label>
-    <button class="btn primary" type="submit">Guardar perfil</button>
   </form>
 </section>
 
-<section>
-  <div class="section-head"><h2>Experiencia laboral</h2><span class="muted">{{ experiencias|length }} registro(s)</span></div>
+<section class="tab-panel" data-tab="experiencia">
+  <div class="section-line"><h2>Experiencia laboral</h2><span class="muted">{{ experiencias|length }} registro(s)</span></div>
   {% for e in experiencias %}
   <form class="card item" method="post" action="/seccion/experiencia/guardar">
     <input type="hidden" name="id" value="{{ e.id }}">
+    <input type="hidden" name="tab" value="{{ t }}">
+    <div class="item-head">
+      <strong>{{ e.cargo or 'Sin cargo' }}{% if e.empresa %} · {{ e.empresa }}{% endif %}</strong>
+      <div class="actions">
+        <button class="btn small" type="submit">Guardar</button>
+        <button class="btn small" type="button" data-afinar data-target="logros" data-status="status-{{ e.id }}" title="Mejora la línea donde esté el cursor">Afinar línea</button>
+        <button class="btn small danger" type="submit" form="del-exp-{{ e.id }}" formmethod="post">Eliminar</button>
+      </div>
+    </div>
     <div class="row">
       <label>Cargo <input name="cargo" value="{{ e.cargo or '' }}"></label>
       <label>Empresa <input name="empresa" value="{{ e.empresa or '' }}"></label>
       <label>Ubicación <input name="ubicacion" value="{{ e.ubicacion or '' }}"></label>
-      <label>Modalidad <input name="modalidad" value="{{ e.modalidad or '' }}" placeholder="Remoto / Híbrido / En sitio"></label>
+      <label>Modalidad <input name="modalidad" value="{{ e.modalidad or '' }}" placeholder="Remoto / Híbrido"></label>
       <label>Desde <input name="fecha_inicio" value="{{ e.fecha_inicio or '' }}" placeholder="2021-03"></label>
       <label>Hasta <input name="fecha_fin" value="{{ e.fecha_fin or '' }}" placeholder="2023-12"></label>
     </div>
-    <label class="inline-check"><input type="checkbox" name="actual" value="1" {{ 'checked' if e.actual }}> Actualmente trabajo aquí</label>
-    <label>Logros y responsabilidades <span class="hint">uno por línea · puedes afinar cada línea</span>
-      <textarea name="logros" rows="5" class="afinable" data-context="{{ e.cargo or '' }}">{{ e.logros|join('\n') }}</textarea>
+    <label class="check"><input type="checkbox" name="actual" value="1" {{ 'checked' if e.actual }}> Actualmente trabajo aquí</label>
+    <label>Logros <span class="hint">uno por línea · elige una línea y pulsa «Afinar línea»</span>
+      <textarea name="logros" rows="4">{{ e.logros|join('\n') }}</textarea>
     </label>
     <div class="inline-status" id="status-{{ e.id }}"></div>
-    <label>Habilidades de este cargo <span class="hint">separadas por línea</span>
-      <textarea name="skills" rows="2">{{ e.skills|join('\n') }}</textarea>
-    </label>
-    <label>Descripción adicional
-      <textarea name="descripcion" rows="2">{{ e.descripcion or '' }}</textarea>
-    </label>
-    <div class="item-actions">
-      <button class="btn small" type="submit">Guardar</button>
-      <button class="btn small" type="button" data-afinar data-target="logros" data-status="status-{{ e.id }}">Afinar línea actual</button>
-      <button class="btn small danger" type="submit" form="del-exp-{{ e.id }}" formaction="/seccion/experiencia/{{ e.id }}/eliminar" formmethod="post">Eliminar</button>
-    </div>
+    <label>Habilidades del cargo <span class="hint">una por línea</span><textarea name="skills" rows="2">{{ e.skills|join('\n') }}</textarea></label>
+    <label>Descripción adicional <textarea name="descripcion" rows="2">{{ e.descripcion or '' }}</textarea></label>
   </form>
-  <form id="del-exp-{{ e.id }}" method="post" action="/seccion/experiencia/{{ e.id }}/eliminar"></form>
+  <form id="del-exp-{{ e.id }}" method="post" action="/seccion/experiencia/{{ e.id }}/eliminar?tab=experiencia"></form>
   {% else %}
   <div class="card empty">Aún no hay experiencia cargada.</div>
   {% endfor %}
 
-  <details class="card add">
-    <summary>+ Agregar experiencia</summary>
+  <details class="card add"><summary>Agregar experiencia</summary>
     <form method="post" action="/seccion/experiencia/guardar">
+      <input type="hidden" name="tab" value="experiencia">
       <div class="row">
-        <label>Cargo <input name="cargo"></label>
-        <label>Empresa <input name="empresa"></label>
-        <label>Ubicación <input name="ubicacion"></label>
-        <label>Modalidad <input name="modalidad"></label>
-        <label>Desde <input name="fecha_inicio"></label>
-        <label>Hasta <input name="fecha_fin"></label>
+        <label>Cargo <input name="cargo"></label><label>Empresa <input name="empresa"></label>
+        <label>Ubicación <input name="ubicacion"></label><label>Modalidad <input name="modalidad"></label>
+        <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
-      <label class="inline-check"><input type="checkbox" name="actual" value="1"> Actual</label>
-      <label>Logros (uno por línea) <textarea name="logros" rows="5"></textarea></label>
+      <label class="check"><input type="checkbox" name="actual" value="1"> Actual</label>
+      <label>Logros (uno por línea) <textarea name="logros" rows="4"></textarea></label>
       <label>Habilidades (una por línea) <textarea name="skills" rows="2"></textarea></label>
       <label>Descripción <textarea name="descripcion" rows="2"></textarea></label>
       <button class="btn primary" type="submit">Agregar</button>
@@ -103,12 +112,11 @@
   </details>
 </section>
 
-<section>
-  <div class="section-head"><h2>Educación</h2></div>
-  {% for item in educacion %}{{ simple_card(item, 'educacion', ['titulo','institucion','fecha_inicio','fecha_fin']) }}{% endfor %}
-  <details class="card add"><summary>+ Agregar educación</summary>
+<section class="tab-panel" data-tab="educacion">
+  {% for item in educacion %}{{ simple_item(item, 'educacion', ['titulo','institucion','fecha_inicio','fecha_fin'], 'educacion') }}{% endfor %}
+  <details class="card add"><summary>Agregar educación</summary>
     <form method="post" action="/seccion/educacion/guardar">
-      <input type="hidden" name="id" value="">
+      <input type="hidden" name="tab" value="educacion">
       <div class="row">
         <label>Título <input name="titulo"></label><label>Institución <input name="institucion"></label>
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
@@ -119,11 +127,11 @@
   </details>
 </section>
 
-<section>
-  <div class="section-head"><h2>Habilidades</h2></div>
-  {% for item in skills %}{{ simple_card(item, 'skill', ['nombre','categoria','nivel']) }}{% endfor %}
-  <details class="card add"><summary>+ Agregar habilidad</summary>
+<section class="tab-panel" data-tab="skills">
+  {% for item in skills %}{{ simple_item(item, 'skill', ['nombre','categoria','nivel'], 'skills') }}{% endfor %}
+  <details class="card add"><summary>Agregar habilidad</summary>
     <form method="post" action="/seccion/skill/guardar">
+      <input type="hidden" name="tab" value="skills">
       <div class="row">
         <label>Nombre <input name="nombre"></label><label>Categoría <input name="categoria"></label><label>Nivel <input name="nivel"></label>
       </div>
@@ -132,22 +140,22 @@
   </details>
 </section>
 
-<section>
-  <div class="section-head"><h2>Idiomas</h2></div>
-  {% for item in idiomas %}{{ simple_card(item, 'idioma', ['nombre','nivel']) }}{% endfor %}
-  <details class="card add"><summary>+ Agregar idioma</summary>
+<section class="tab-panel" data-tab="idiomas">
+  {% for item in idiomas %}{{ simple_item(item, 'idioma', ['nombre','nivel'], 'idiomas') }}{% endfor %}
+  <details class="card add"><summary>Agregar idioma</summary>
     <form method="post" action="/seccion/idioma/guardar">
+      <input type="hidden" name="tab" value="idiomas">
       <div class="row"><label>Idioma <input name="nombre"></label><label>Nivel <input name="nivel" placeholder="Nativo / C1 / B2"></label></div>
       <button class="btn primary" type="submit">Agregar</button>
     </form>
   </details>
 </section>
 
-<section>
-  <div class="section-head"><h2>Certificaciones</h2></div>
-  {% for item in certificaciones %}{{ simple_card(item, 'certificacion', ['nombre','emisor','fecha','url']) }}{% endfor %}
-  <details class="card add"><summary>+ Agregar certificación</summary>
+<section class="tab-panel" data-tab="certs">
+  {% for item in certificaciones %}{{ simple_item(item, 'certificacion', ['nombre','emisor','fecha','url'], 'certs') }}{% endfor %}
+  <details class="card add"><summary>Agregar certificación</summary>
     <form method="post" action="/seccion/certificacion/guardar">
+      <input type="hidden" name="tab" value="certs">
       <div class="row">
         <label>Nombre <input name="nombre"></label><label>Emisor <input name="emisor"></label>
         <label>Fecha <input name="fecha"></label><label>URL <input name="url"></label>

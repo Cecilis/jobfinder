@@ -4,68 +4,65 @@
 <div class="page-head">
   <div>
     <h1>{% if oferta %}Editar oferta #{{ oferta.id }}{% else %}Nueva oferta{% endif %}</h1>
-    <p class="muted">Pega el texto o la URL y extraemos los datos. Luego ajusta lo que haga falta.</p>
+    <div class="sub">Pega el anuncio a la izquierda, extrae y ajusta los campos a la derecha.</div>
   </div>
   <a class="btn" href="/postulaciones">← Volver</a>
 </div>
 
-<section class="card">
-  <h2>Paso 1 · Extraer datos de la oferta</h2>
-  <label>URL de la oferta <input id="parse-url" type="url" placeholder="https://..." value="{{ oferta.url if oferta }}"></label>
-  <label>Texto de la oferta <textarea id="parse-text" rows="6" placeholder="Copia aquí el anuncio completo..."></textarea></label>
-  <div class="actions">
-    <button class="btn primary" type="button" id="btn-parsear">Extraer datos</button>
-    <span id="parse-status" class="muted"></span>
-  </div>
-</section>
-
-<section class="card">
-  <h2>Paso 2 · Detalles guardados</h2>
-  <form method="post" action="/postulaciones/guardar" id="oferta-form">
-    {% if oferta %}<input type="hidden" name="id" value="{{ oferta.id }}">{% endif %}
-    <div class="row">
-      <label>Nombre del cargo <input name="titulo" value="{{ oferta.titulo if oferta }}" required></label>
-      <label>Empresa <input name="empresa" value="{{ oferta.empresa if oferta }}"></label>
-      <label>URL <input name="url" value="{{ oferta.url if oferta }}"></label>
-      <label>Fecha y hora de publicación <input name="fecha_publicacion" value="{{ oferta.fecha_publicacion if oferta }}" placeholder="2026-03-14 09:30"></label>
-      <label>Modalidad
-        <select name="modalidad">
-          {% for m in ['', 'Remoto', 'Híbrido', 'En sitio'] %}
-          <option value="{{ m }}" {{ 'selected' if oferta and oferta.modalidad == m }}>{{ m or '—' }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Lugar (país de la oferta) <input name="lugar_pais" value="{{ oferta.lugar_pais if oferta }}"></label>
-      <label>Salario publicado <input name="salario_publicado" value="{{ oferta.salario_publicado if oferta }}"></label>
-      <label>Salario pedido por el candidato <input name="salario_candidato" value="{{ oferta.salario_candidato if oferta }}"></label>
-      <label>Estado
-        <select name="estado">
-          {% for s in ['Nueva', 'Aplicada', 'Entrevista', 'Rechazada', 'Oferta'] %}
-          <option value="{{ s }}" {{ 'selected' if oferta and oferta.estado == s }}>{{ s }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Idioma del CV a generar
-        <select name="cv_idioma">
-          {% for l in ['', 'es', 'en', 'pt', 'fr', 'de'] %}
-          <option value="{{ l }}" {{ 'selected' if oferta and oferta.cv_idioma == l }}>{{ l or 'Detectar automáticamente' }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </div>
-    <label>Detalle de lo que piden <textarea name="detalle" rows="6">{{ oferta.detalle if oferta }}</textarea></label>
-    <div class="row">
-      <label>Requisitos <span class="hint">uno por línea</span><textarea name="requisitos" rows="6">{{ oferta.requisitos|join('\n') if oferta }}</textarea></label>
-      <label>Idiomas pedidos <span class="hint">uno por línea</span><textarea name="idiomas" rows="6">{{ oferta.idiomas|join('\n') if oferta }}</textarea></label>
-      <label>Países admitidos (si es remoto) <span class="hint">uno por línea</span><textarea name="paises_admitidos" rows="6">{{ oferta.paises_admitidos|join('\n') if oferta }}</textarea></label>
-    </div>
-    <label>Notas personales <textarea name="notas" rows="3">{{ oferta.notas if oferta }}</textarea></label>
+<div class="form-grid">
+  <section class="card">
+    <div class="card-head"><h2>Extraer oferta</h2><span class="pill">paso 1</span></div>
+    <label>URL <input id="parse-url" type="url" placeholder="https://…" value="{{ oferta.url if oferta }}"></label>
+    <label>Texto del anuncio <textarea id="parse-text" rows="14" placeholder="Copia aquí la oferta completa…"></textarea></label>
     <div class="actions">
-      <button class="btn primary" type="submit">Guardar oferta</button>
-      {% if oferta %}<a class="btn" href="/postulaciones/{{ oferta.id }}">Cancelar</a>{% endif %}
+      <button class="btn primary" type="button" id="btn-parsear">Extraer datos</button>
+      <span id="parse-status" class="muted"></span>
     </div>
-  </form>
-</section>
+    <p class="muted" style="margin-top:10px">Si la oferta está tras login o usa JavaScript, pega el texto manualmente.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Detalles guardados</h2><span class="pill">paso 2</span></div>
+    <form method="post" action="/postulaciones/guardar" id="oferta-form">
+      {% if oferta %}<input type="hidden" name="id" value="{{ oferta.id }}">{% endif %}
+      <div class="row">
+        <label>Cargo <input name="titulo" value="{{ oferta.titulo if oferta }}" required></label>
+        <label>Empresa <input name="empresa" value="{{ oferta.empresa if oferta }}"></label>
+        <label>URL <input name="url" value="{{ oferta.url if oferta }}"></label>
+        <label>Fecha y hora <input name="fecha_publicacion" value="{{ oferta.fecha_publicacion if oferta }}" placeholder="2026-03-14 09:30"></label>
+        <label>Modalidad
+          <select name="modalidad">
+            {% for m in ['', 'Remoto', 'Híbrido', 'En sitio'] %}<option value="{{ m }}" {{ 'selected' if oferta and oferta.modalidad == m }}>{{ m or '—' }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>País de la oferta <input name="lugar_pais" value="{{ oferta.lugar_pais if oferta }}"></label>
+        <label>Salario publicado <input name="salario_publicado" value="{{ oferta.salario_publicado if oferta }}"></label>
+        <label>Salario pedido <input name="salario_candidato" value="{{ oferta.salario_candidato if oferta }}"></label>
+        <label>Estado
+          <select name="estado">
+            {% for s in ['Nueva', 'Aplicada', 'Entrevista', 'Rechazada', 'Oferta'] %}<option value="{{ s }}" {{ 'selected' if oferta and oferta.estado == s }}>{{ s }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Idioma del CV
+          <select name="cv_idioma">
+            {% for l in ['', 'es', 'en', 'pt', 'fr', 'de'] %}<option value="{{ l }}" {{ 'selected' if oferta and oferta.cv_idioma == l }}>{{ l or 'Detectar automáticamente' }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Detalle de lo que piden <textarea name="detalle" rows="4">{{ oferta.detalle if oferta }}</textarea></label>
+      <div class="row">
+        <label>Requisitos <span class="hint">uno por línea</span><textarea name="requisitos" rows="5">{{ oferta.requisitos|join('\n') if oferta }}</textarea></label>
+        <label>Idiomas pedidos <span class="hint">uno por línea</span><textarea name="idiomas" rows="5">{{ oferta.idiomas|join('\n') if oferta }}</textarea></label>
+        <label>Países admitidos <span class="hint">si es remoto</span><textarea name="paises_admitidos" rows="5">{{ oferta.paises_admitidos|join('\n') if oferta }}</textarea></label>
+      </div>
+      <label>Notas <textarea name="notas" rows="2">{{ oferta.notas if oferta }}</textarea></label>
+      <div class="actions">
+        <button class="btn primary" type="submit">Guardar oferta</button>
+        {% if oferta %}<a class="btn" href="/postulaciones/{{ oferta.id }}">Cancelar</a>{% endif %}
+      </div>
+    </form>
+  </section>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -73,7 +70,7 @@
 document.getElementById('btn-parsear').addEventListener('click', async () => {
   const btn = document.getElementById('btn-parsear');
   const status = document.getElementById('parse-status');
-  btn.disabled = true; status.textContent = 'Extrayendo...';
+  btn.disabled = true; status.textContent = 'Extrayendo…';
   try {
     const res = await fetch('/api/parsear', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -90,8 +87,8 @@ document.getElementById('btn-parsear').addEventListener('click', async () => {
       const sel = document.querySelector('[name="modalidad"]');
       for (const o of sel.options) if (o.value.toLowerCase() === String(data.modalidad).toLowerCase()) sel.value = o.value;
     }
-    status.textContent = '✓ Datos extraídos (' + (data.metodo || 'ok') + '). Revisa antes de guardar.' + (data.parse_error ? ' ' + data.parse_error : '');
-  } catch (e) { status.textContent = 'Error al extraer: ' + e.message; }
+    status.textContent = '✓ Extraído (' + (data.metodo || 'ok') + ').' + (data.parse_error ? ' ' + data.parse_error : '');
+  } catch (e) { status.textContent = 'Error: ' + e.message; }
   btn.disabled = false;
 });
 </script>

@@ -3,30 +3,21 @@
 {% block content %}
 <section class="hero">
   <h1>Tu carrera, ordenada y lista para postular</h1>
-  <p>Guarda tu experiencia, afínala con calma y genera un CV que destaca lo relevante de cada oferta, sin inventar nada.</p>
+  <p>Guarda tu experiencia, afínala y genera un CV que destaca lo relevante de cada oferta sin inventar nada.</p>
   <div class="actions">
-    <a class="btn primary" href="/postulaciones/nueva">+ Nueva postulación</a>
-    <a class="btn" href="/perfil">Editar mi data</a>
-    <a class="btn" href="/importar">Importar un CV</a>
+    <a class="btn primary" href="/postulaciones/nueva">+ Nueva oferta</a>
+    <a class="btn" href="/perfil">Mi data</a>
+    <a class="btn" href="/importar">Importar CV</a>
   </div>
 </section>
 
 <div class="grid">
-  <div class="card stat">
-    <span class="num">{{ counts.experiencias }}</span>
-    <span class="label">experiencias guardadas</span>
-  </div>
-  <div class="card stat">
-    <span class="num">{{ counts.ofertas }}</span>
-    <span class="label">ofertas registradas</span>
-  </div>
-  <div class="card stat">
-    <span class="num">{{ ia.active }}</span>
-    <span class="label">motor de IA</span>
-  </div>
+  <div class="card stat"><span class="num">{{ counts.experiencias }}</span><span class="label">experiencias guardadas</span></div>
+  <div class="card stat"><span class="num">{{ counts.ofertas }}</span><span class="label">ofertas registradas</span></div>
+  <div class="card stat"><span class="num" style="font-size:13px">{{ ia.active }}</span><span class="label">motor de IA</span></div>
 </div>
 
-<h2>Últimas postulaciones</h2>
+<div class="card-head"><h2>Últimas postulaciones</h2><a class="btn small" href="/postulaciones">Ver todas →</a></div>
 {% if ofertas %}
 <div class="card table-wrap">
   <table>
@@ -38,7 +29,7 @@
         <td>{{ o.empresa or '—' }}</td>
         <td>{{ o.modalidad or '—' }}</td>
         <td>{{ o.lugar_pais or '—' }}</td>
-        <td>{% if o.compatibilidad is not none %}<strong>{{ o.compatibilidad }}%</strong>{% else %}—{% endif %}</td>
+        <td>{% if o.compatibilidad is not none %}<span class="pill ok">{{ o.compatibilidad }}%</span>{% else %}—{% endif %}</td>
         <td><span class="pill">{{ o.estado }}</span></td>
       </tr>
     {% endfor %}
@@ -46,6 +37,6 @@
   </table>
 </div>
 {% else %}
-<div class="card empty">Todavía no hay postulaciones. <a href="/postulaciones/nueva">Registra la primera</a> pegando el texto de una oferta o su URL.</div>
+<div class="card empty">Sin ofertas todavía. <a href="/postulaciones/nueva">Registra la primera</a> pegando el texto o la URL.</div>
 {% endif %}
 {% endblock %}

@@ -94,10 +94,11 @@ def home(request: Request):
 # ---------------------------------------------------------------- perfil ----
 
 @app.get("/perfil", response_class=HTMLResponse)
-def perfil(request: Request, ok: str = ""):
+def perfil(request: Request, ok: str = "", tab: str = ""):
     return templates.TemplateResponse(request, "perfil.html", ctx(
         request,
         active="perfil",
+        tab=tab,
         profile=db.get_profile(),
         experiencias=db.get_all("experiencia"),
         educacion=db.get_all("educacion"),
@@ -113,7 +114,8 @@ async def perfil_guardar(request: Request):
     form = await request.form()
     keys = ["nombre", "email", "telefono", "ubicacion", "linkedin", "github", "web", "titulo", "resumen"]
     db.update_profile({k: str(form.get(k, "")) for k in keys})
-    return RedirectResponse("/perfil?ok=Perfil+actualizado", status_code=303)
+    tab = str(form.get("tab", "personal"))
+    return RedirectResponse(f"/perfil?tab={tab}&ok=Perfil+actualizado", status_code=303)
 
 
 @app.post("/seccion/{table}/guardar")
@@ -134,14 +136,15 @@ async def seccion_guardar(table: str, request: Request):
         if spec["order"]:
             values["orden"] = len(db.get_all(table)) + 1
         db.insert(table, values)
-    return RedirectResponse("/perfil?ok=Secci%C3%B3n+actualizada", status_code=303)
+    tab = str(form.get("tab", "personal"))
+    return RedirectResponse(f"/perfil?tab={tab}&ok=Secci%C3%B3n+actualizada", status_code=303)
 
 
 @app.post("/seccion/{table}/{item_id}/eliminar")
-def seccion_eliminar(table: str, item_id: int):
+def seccion_eliminar(table: str, item_id: int, tab: str = "personal"):
     if table in SECCIONES:
         db.delete(table, item_id)
-    return RedirectResponse("/perfil?ok=Elemento+eliminado", status_code=303)
+    return RedirectResponse(f"/perfil?tab={tab}&ok=Elemento+eliminado", status_code=303)
 
 
 # ------------------------------------------------------------ importar CV ----

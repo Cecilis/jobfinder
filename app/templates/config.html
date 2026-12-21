@@ -1,30 +1,27 @@
 {% extends "base.html" %}
-{% block title %}Configuración · JobFinder{% endblock %}
+{% block title %}Ajustes · JobFinder{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Configuración de IA</h1>
-    <p class="muted">Elige un proveedor para extraer ofertas y generar CVs con mejor redacción. Sin proveedor, la app funciona con reglas y no inventa nada.</p>
+  <div><h1>Ajustes</h1><div class="sub">Motor de IA activo: <strong>{{ ia.active }}</strong></div></div>
+  <div class="actions">
+    <a class="btn" href="/conectar">Gestionar motores →</a>
+    <button class="btn" type="button" id="btn-probar">Probar conexión</button>
   </div>
-  <button class="btn" type="button" id="btn-probar">Probar conexión</button>
 </div>
+<div id="resultado-prueba"></div>
 
 <section class="card">
-  <h2>Proveedor activo: <code>{{ ia.active }}</code></h2>
-  <div id="resultado-prueba" class="muted"></div>
   <form method="post" action="/config/guardar">
-    <label>Motor a utilizar
+    <div class="card-head"><h2>Motor principal</h2><button class="btn primary small" type="submit">Guardar</button></div>
+    <label>Motor
       <select name="provider" id="provider">
-        <option value="none" {{ 'selected' if config.provider == 'none' }}>Ninguno (modo reglas, sin IA)</option>
+        <option value="none" {{ 'selected' if config.provider == 'none' }}>Ninguno (modo reglas)</option>
         <option value="openai" {{ 'selected' if config.provider == 'openai' }}>OpenAI</option>
         <option value="anthropic" {{ 'selected' if config.provider == 'anthropic' }}>Anthropic</option>
         <option value="ollama" {{ 'selected' if config.provider == 'ollama' }}>Ollama (local)</option>
-        {% for m in custom %}
-        <option value="{{ m.id }}" {{ 'selected' if config.provider == m.id }}>{{ m.name }} (personalizado: {{ m.id }})</option>
-        {% endfor %}
+        {% for m in custom %}<option value="{{ m.id }}" {{ 'selected' if config.provider == m.id }}>{{ m.name }} ({{ m.id }})</option>{% endfor %}
       </select>
     </label>
-
     <fieldset><legend>OpenAI</legend>
       <div class="row">
         <label>API key <input type="password" name="openai_key" value="{{ config.openai.api_key }}"></label>
@@ -32,7 +29,6 @@
         <label>Base URL <input name="openai_base" value="{{ config.openai.base_url }}"></label>
       </div>
     </fieldset>
-
     <fieldset><legend>Anthropic</legend>
       <div class="row">
         <label>API key <input type="password" name="anthropic_key" value="{{ config.anthropic.api_key }}"></label>
@@ -40,64 +36,50 @@
         <label>Base URL <input name="anthropic_base" value="{{ config.anthropic.base_url }}"></label>
       </div>
     </fieldset>
-
-    <fieldset><legend>Ollama (local, gratis)</legend>
+    <fieldset><legend>Ollama</legend>
       <div class="row">
         <label>Modelo <input name="ollama_model" value="{{ config.ollama.model }}"></label>
         <label>Base URL <input name="ollama_base" value="{{ config.ollama.base_url }}"></label>
       </div>
     </fieldset>
-
-    <button class="btn primary" type="submit">Guardar configuración</button>
   </form>
-  <p class="muted">La configuración se guarda en <code>config.json</code>. Nunca compartas tu API key.</p>
+  <p class="muted">Se guarda en <code>config.json</code> (excluido de Git). No compartas tu key.</p>
 </section>
 
-<section class="card">
-  <h2>Agregar otro motor de IA</h2>
-  <p class="muted">Cualquier servicio compatible con la API de OpenAI (Groq, OpenRouter, DeepSeek, Together, Mistral, LM Studio, vLLM…), con Anthropic o con Ollama puede agregarse aquí.</p>
+<details class="card add">
+  <summary>Agregar motor manualmente (avanzado)</summary>
   <form method="post" action="/config/motores/agregar">
     <div class="row">
-      <label>Nombre visible <input name="motor_nombre" placeholder="Ej. Groq" required></label>
-      <label>Identificador <input name="motor_id" placeholder="groq (opcional, se genera solo)"></label>
-      <label>Estilo de API
+      <label>Nombre <input name="motor_nombre" placeholder="Ej. OpenRouter" required></label>
+      <label>ID <input name="motor_id" placeholder="se genera si se deja vacío"></label>
+      <label>Estilo
         <select name="motor_style">
-          <option value="openai">OpenAI-compatible (chat/completions)</option>
-          <option value="anthropic">Anthropic (messages)</option>
-          <option value="ollama">Ollama (api/chat)</option>
+          <option value="openai">OpenAI-compatible</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="ollama">Ollama</option>
         </select>
       </label>
-      <label>Modelo <input name="motor_model" placeholder="Ej. llama-3.3-70b-versatile" required></label>
-      <label>Base URL <input name="motor_base" placeholder="https://api.groq.com/openai/v1" required></label>
-      <label>API key <input type="password" name="motor_key" placeholder="Déjalo vacío para motores locales"></label>
+      <label>Modelo <input name="motor_model" required></label>
+      <label>Base URL <input name="motor_base" placeholder="https://…" required></label>
+      <label>API key <input type="password" name="motor_key"></label>
     </div>
-    <button class="btn primary" type="submit">Agregar motor</button>
+    <button class="btn primary small" type="submit">Agregar motor</button>
   </form>
-
   {% if custom %}
-  <h3>Motores personalizados</h3>
+  <h3>Motores manuales</h3>
   <div class="motor-list">
     {% for m in custom %}
     <div class="motor-item">
-      <div>
-        <strong>{{ m.name }}</strong> <code>{{ m.id }}</code>
-        <div class="muted">{{ m.style }} · {{ m.model }} · {{ m.base_url }}</div>
-      </div>
+      <div><strong>{{ m.name }}</strong> <code>{{ m.id }}</code><div class="muted">{{ m.style }} · {{ m.model }} · {{ m.base_url }}</div></div>
       <div class="actions">
-        <form method="post" action="/config/motores/{{ m.id }}/usar">
-          <button class="btn small" type="submit">Usar este</button>
-        </form>
-        <form method="post" action="/config/motores/{{ m.id }}/eliminar" onsubmit="return confirm('¿Eliminar este motor?')">
-          <button class="btn small danger" type="submit">Eliminar</button>
-        </form>
+        <form method="post" action="/config/motores/{{ m.id }}/usar"><button class="btn small" type="submit">Usar</button></form>
+        <form method="post" action="/config/motores/{{ m.id }}/eliminar" onsubmit="return confirm('¿Eliminar?')"><button class="btn small danger" type="submit">Eliminar</button></form>
       </div>
     </div>
     {% endfor %}
   </div>
-  {% else %}
-  <p class="muted">Todavía no hay motores personalizados.</p>
   {% endif %}
-</section>
+</details>
 {% endblock %}
 
 {% block scripts %}
@@ -105,13 +87,13 @@
 document.getElementById('btn-probar').addEventListener('click', async () => {
   const out = document.getElementById('resultado-prueba');
   const btn = document.getElementById('btn-probar');
-  btn.disabled = true; out.textContent = 'Probando...';
+  btn.disabled = true; out.textContent = 'Probando…';
   try {
     const res = await fetch('/api/probar-ia', {method: 'POST'});
     const data = await res.json();
-    out.className = data.ok ? 'flash' : 'flash error';
+    out.className = data.ok ? 'inline-ok' : 'inline-error';
     out.textContent = data.mensaje;
-  } catch (e) { out.className = 'flash error'; out.textContent = 'Error: ' + e.message; }
+  } catch (e) { out.className = 'inline-error'; out.textContent = 'Error: ' + e.message; }
   btn.disabled = false;
 });
 </script>

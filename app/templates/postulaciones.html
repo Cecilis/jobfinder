@@ -1,40 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Postulaciones · JobFinder{% endblock %}
+{% block title %}Ofertas · JobFinder{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Postulaciones</h1><p class="muted">Cada oferta, su compatibilidad y el CV adaptado a ella.</p></div>
+  <div><h1>Ofertas</h1><div class="sub">{{ ofertas|length }} postulación(es) registradas</div></div>
   <a class="btn primary" href="/postulaciones/nueva">+ Nueva oferta</a>
 </div>
 
 {% if ofertas %}
-<div class="card table-wrap">
-  <table>
-    <thead>
-      <tr><th>Cargo</th><th>Empresa</th><th>Publicación</th><th>Modalidad</th><th>País</th><th>Salario</th><th>Compat.</th><th>Estado</th></tr>
-    </thead>
-    <tbody>
-    {% for o in ofertas %}
-      <tr>
-        <td><a href="/postulaciones/{{ o.id }}">{{ o.titulo or 'Sin título' }}</a></td>
-        <td>{{ o.empresa or '—' }}</td>
-        <td class="nowrap">{{ o.fecha_publicacion or '—' }}</td>
-        <td>{{ o.modalidad or '—' }}</td>
-        <td>{{ o.lugar_pais or '—' }}</td>
-        <td class="nowrap">{{ o.salario_publicado or '—' }}</td>
-        <td>
-          {% if o.compatibilidad is not none %}
-            <div class="score"><div class="score-bar"><i style="width:{{ o.compatibilidad }}%"></i></div><span>{{ o.compatibilidad }}%</span></div>
-          {% else %}<span class="muted">sin analizar</span>{% endif %}
-        </td>
-        <td><span class="pill">{{ o.estado }}</span></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+<div class="card tight">
+  <div class="filters">
+    <input id="f-q" type="search" placeholder="Buscar cargo, empresa, país…">
+    <select id="f-estado">
+      <option value="">Todos los estados</option>
+      {% for s in ['Nueva','Aplicada','Entrevista','Rechazada','Oferta'] %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <select id="f-modalidad">
+      <option value="">Todas las modalidades</option>
+      {% for m in ['Remoto','Híbrido','En sitio'] %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Cargo</th><th>Empresa</th><th>Publicación</th><th>Modalidad</th><th>País</th><th>Salario</th><th>Compat.</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for o in ofertas %}
+        <tr data-row="{{ (o.titulo or '') ~ ' ' ~ (o.empresa or '') ~ ' ' ~ (o.lugar_pais or '') }}" data-estado="{{ o.estado }}" data-modalidad="{{ o.modalidad }}">
+          <td><a href="/postulaciones/{{ o.id }}">{{ o.titulo or 'Sin título' }}</a></td>
+          <td>{{ o.empresa or '—' }}</td>
+          <td>{{ o.fecha_publicacion or '—' }}</td>
+          <td>{{ o.modalidad or '—' }}</td>
+          <td>{{ o.lugar_pais or '—' }}</td>
+          <td>{{ o.salario_publicado or '—' }}</td>
+          <td>{% if o.compatibilidad is not none %}<div class="score"><span class="score-bar"><i style="width:{{ o.compatibilidad }}%"></i></span>{{ o.compatibilidad }}%</div>{% else %}<span class="faint">—</span>{% endif %}</td>
+          <td><span class="pill {{ 'ok' if o.estado == 'Oferta' else ('warn' if o.estado == 'Rechazada' else '') }}">{{ o.estado }}</span></td>
+          <td><a class="btn small icon" href="/postulaciones/{{ o.id }}/editar" title="Editar">✎</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% else %}
-<div class="card empty">
-  No hay ofertas todavía. <a href="/postulaciones/nueva">Agrega una</a>: pega el texto de la oferta o su URL y se extraerán los detalles.
-</div>
+<div class="card empty">No hay ofertas. <a href="/postulaciones/nueva">Agrega una</a> pegando su texto o URL.</div>
 {% endif %}
 {% endblock %}

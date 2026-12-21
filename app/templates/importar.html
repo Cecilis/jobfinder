@@ -2,30 +2,32 @@
 {% block title %}Importar CV · JobFinder{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Importar un CV</h1><p class="muted">Sube un CV antiguo (.txt, .docx o .pdf) para precargar tu data. Luego revísala y afínala.</p></div>
+  <div><h1>Importar CV</h1><div class="sub">Precarga tu data desde un archivo y luego afínala en Mi data.</div></div>
   <a class="btn" href="/perfil">← Mi data</a>
 </div>
 
 <section class="card">
-  <form method="post" action="/importar" enctype="multipart/form-data">
-    <label>Archivo <input type="file" name="archivo" accept=".txt,.md,.docx,.pdf" required></label>
+  <form method="post" action="/importar" enctype="multipart/form-data" class="actions">
+    <input type="file" name="archivo" accept=".txt,.md,.docx,.pdf" required style="width:auto">
     <button class="btn primary" type="submit">Importar</button>
+    <span class="muted">Formatos: .txt, .docx, .pdf</span>
   </form>
 </section>
 
 {% if resultado %}
 <section class="card">
-  <h2>Vista previa de lo extraído</h2>
-  <p class="muted">Se agregará solo lo que aún no tengas repetido. Nada se inventa.</p>
+  <div class="card-head">
+    <h2>Vista previa</h2>
+    <form method="post" action="/importar/{{ import_id }}/aplicar"><button class="btn primary" type="submit">Aplicar a mi perfil</button></form>
+  </div>
+  <p class="muted">Se agregará solo lo que no esté repetido. Nada se inventa.</p>
   <div class="detail-grid">
     <div>
       <h3>Perfil</h3>
-      <dl class="kv">
-        {% for k, v in resultado.profile.items() %}<dt>{{ k }}</dt><dd>{{ v or '—' }}</dd>{% endfor %}
-      </dl>
+      <dl class="kv">{% for k, v in resultado.profile.items() %}<dt>{{ k }}</dt><dd>{{ v or '—' }}</dd>{% endfor %}</dl>
       <h3>Experiencia ({{ resultado.experiencias|length }})</h3>
       {% for e in resultado.experiencias %}
-        <p><strong>{{ e.cargo }}</strong> {{ e.fecha_inicio }} {{ e.fecha_fin }}</p>
+        <p><strong>{{ e.cargo }}</strong> <span class="muted">{{ e.fecha_inicio }} {{ e.fecha_fin }}</span></p>
         <ul>{% for l in e.logros %}<li>{{ l }}</li>{% endfor %}</ul>
       {% endfor %}
     </div>
@@ -36,10 +38,6 @@
       <h3>Secciones detectadas</h3><p>{{ resultado.sections_encontradas|join(', ') or '—' }}</p>
     </div>
   </div>
-  <form method="post" action="/importar/{{ import_id }}/aplicar">
-    <button class="btn primary" type="submit">Aplicar a mi perfil</button>
-    <a class="btn" href="/importar">Cancelar</a>
-  </form>
 </section>
 {% endif %}
 {% endblock %}

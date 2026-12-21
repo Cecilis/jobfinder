@@ -215,7 +215,7 @@ def to_markdown(cv: dict[str, Any]) -> str:
     name = cv["nombre"] or "Currículum"
     out.append(f"# {name}")
     if cv.get("titulo_profesional", "").strip():
-        out.append(f"*{cv[' titulo_profesional'].strip()}*")
+        out.append(f"*{cv['titulo_profesional'].strip()}*")
     if cv["contacto"]:
         out.append("\n" + " | ".join(cv["contacto"]))
     if cv["resumen"]:
@@ -259,7 +259,7 @@ def to_html(cv: dict[str, Any]) -> str:
     if cv["nombre"]:
         parts.append(f"<h1>{e(cv['nombre'])}</h1>")
     if cv.get("titulo_profesional", "").strip():
-        parts.append(f"<p class='meta'>{e(cv[' titulo_profesional'].strip())}</p>")
+        parts.append(f"<p class='meta'>{e(cv['titulo_profesional'].strip())}</p>")
     if cv["contacto"]:
         parts.append("<p class='meta'>" + " | ".join(e(x) for x in cv["contacto"]) + "</p>")
     if cv["resumen"]:
