@@ -1,7 +1,11 @@
 """Importación de CVs existentes (txt / docx / pdf) a datos editables.
 
-El parser es heurístico: extrae lo que puede y deja que el usuario lo afine
-en el formulario. Nunca inventa contenido; solo reorganiza lo que ya escribió.
+Dos caminos:
+- Con un motor de IA activo, el texto se estructura con el modelo (sin inventar).
+- Sin IA (o si falla), un parser heurístico local reconoce secciones, cargos,
+  fechas mes/año, logros y habilidades.
+
+En ambos casos el resultado se muestra como vista previa y el usuario lo afina.
 """
 from __future__ import annotations
 
@@ -9,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import ai
 from .ai import LANG_NAMES, SKILL_VOCAB
 
 SECTION_HEADERS = {
@@ -20,12 +25,25 @@ SECTION_HEADERS = {
     "resumen": ["resumen", "perfil", "about me", "summary", "profile"],
 }
 
-DATE_RE = re.compile(
-    r"(\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|\d{4}[/\-.]\d{1,2}[/\-.]\d{1,2}|"
-    r"\d{1,2}\s+de\s+\w+\s+de\s+\d{4}|\b(?:19|20)\d{2}\b\s*[-–a]\s*(?:\b(?:19|20)\d{2}\b|actual|present|hoy))",
+MONTHS = (
+    "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|"
+    "ene|feb|mar|abr|may|jun|jul|ago|sep|sept|oct|nov|dic|"
+    "january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec"
+)
+DATE_TOKEN = (
+    r"(?:\d{1,2}[/\-.]\d{4}|\d{4}[/\-.]\d{1,2}|\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|"
+    rf"\b(?:{MONTHS})\s+\d{{4}}|\b(?:19|20)\d{{2}}\b)"
+)
+DATE_RE = re.compile(DATE_TOKEN, re.IGNORECASE)
+DATE_LINE_RE = re.compile(
+    rf"^\s*{DATE_TOKEN}(?:\s*[-–—a]\s*(?:{DATE_TOKEN}|presente|actual|hoy|now|current))?\s*\.?\s*$",
     re.IGNORECASE,
 )
 
+PROFILE_FIELDS = ("nombre", "email", "telefono", "ubicacion", "linkedin", "github", "web", "titulo", "resumen")
+
+
+# ---------------------------------------------------------------- lectura ----
 
 def extract_text(path: Path) -> str:
     suffix = path.suffix.lower()
@@ -51,17 +69,64 @@ def extract_text(path: Path) -> str:
     raise RuntimeError(f"Formato no soportado: {suffix}. Usa .txt, .docx o .pdf")
 
 
+# -------------------------------------------------------------------- IA ----
+
+def parse_cv_ai(text: str) -> dict[str, Any]:
+    """Estructura el CV con el motor configurado y normaliza la respuesta."""
+    raw = ai.extract_cv(text)
+
+    def as_list(value: Any) -> list[Any]:
+        if isinstance(value, list):
+            return value
+        if isinstance(value, dict):
+            return [value]
+        return []
+
+    def as_str(value: Any) -> str:
+        return "" if value is None else str(value).strip()
+
+    def normalize(items: Any, fields: tuple[str, ...], lists: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for item in as_list(items):
+            if not isinstance(item, dict):
+                continue
+            row: dict[str, Any] = {f: as_str(item.get(f, "")) for f in fields}
+            for key in lists:
+                row[key] = [as_str(x) for x in as_list(item.get(key, [])) if as_str(x)]
+            if "actual" in item:
+                row["actual"] = 1 if item["actual"] in (True, 1, "1", "true", "True", "sí", "si") else 0
+            out.append(row)
+        for i, row in enumerate(out):
+            row["orden"] = i
+        return out
+
+    profile_raw = raw.get("profile") or {}
+    profile = {f: as_str(profile_raw.get(f, "")) for f in PROFILE_FIELDS}
+    return {
+        "profile": profile,
+        "experiencias": normalize(
+            raw.get("experiencias"),
+            ("cargo", "empresa", "ubicacion", "modalidad", "fecha_inicio", "fecha_fin", "descripcion"),
+            ("logros", "skills"),
+        ),
+        "educacion": normalize(raw.get("educacion"), ("titulo", "institucion", "fecha_inicio", "fecha_fin", "descripcion")),
+        "idiomas": normalize(raw.get("idiomas"), ("nombre", "nivel", "descripcion")),
+        "certificaciones": normalize(raw.get("certificacion") or raw.get("certificaciones"), ("nombre", "emisor", "fecha", "url")),
+        "skills": normalize(raw.get("skills"), ("nombre", "categoria", "nivel")),
+        "sections_encontradas": [k for k in raw if k != "texto"],
+        "texto": text,
+        "metodo": "IA",
+    }
+
+
+# ------------------------------------------------------------- respaldo ----
+
 def parse_cv(text: str) -> dict[str, Any]:
     lines = [ln.strip() for ln in text.splitlines()]
     non_empty = [ln for ln in lines if ln]
     result: dict[str, Any] = {
-        "profile": {},
-        "experiencias": [],
-        "educacion": [],
-        "idiomas": [],
-        "certificaciones": [],
-        "skills": [],
-        "texto": text,
+        "profile": {}, "experiencias": [], "educacion": [], "idiomas": [],
+        "certificaciones": [], "skills": [], "texto": text, "metodo": "reglas",
     }
 
     joined = "\n".join(non_empty)
@@ -72,18 +137,24 @@ def parse_cv(text: str) -> dict[str, Any]:
     m = re.search(r"(?:\+?\d[\d\s().-]{7,}\d)", joined)
     if m and len(re.sub(r"\D", "", m.group(0))) >= 9:
         profile["telefono"] = m.group(0).strip()
-    m = re.search(r"https?://(?:www\.)?linkedin\.com/\S+", joined)
-    if m:
-        profile["linkedin"] = m.group(0).rstrip(".,)")
-    m = re.search(r"https?://(?:www\.)?github\.com/\S+", joined)
-    if m:
-        profile["github"] = m.group(0).rstrip(".,)")
+    for key, pattern in [
+        ("linkedin", r"(?:https?://)?(?:www\.)?linkedin\.com/\S+"),
+        ("github", r"(?:https?://)?(?:www\.)?github\.com/\S+"),
+    ]:
+        m = re.search(pattern, joined, re.IGNORECASE)
+        if m:
+            profile[key] = m.group(0).rstrip(".,)")
     if non_empty:
         candidate = non_empty[0]
         if "@" not in candidate and len(candidate) < 80 and not DATE_RE.search(candidate):
             profile["nombre"] = candidate
+        for second in non_empty[1:4]:
+            if "@" in second or DATE_RE.search(second):
+                continue
+            if "|" in second and len(second) < 100:
+                profile["titulo"] = second.split("|")[0].strip()
+                break
 
-    # Separar por encabezados de sección.
     sections: dict[str, list[str]] = {}
     current = "header"
     for ln in lines:
@@ -97,13 +168,10 @@ def parse_cv(text: str) -> dict[str, Any]:
 
     if "resumen" in sections:
         profile["resumen"] = " ".join(x.strip() for x in sections["resumen"] if x.strip())[:1200]
-
     if "experiencia" in sections:
         result["experiencias"] = _split_experience(sections["experiencia"])
-
     if "educacion" in sections:
         result["educacion"] = _split_simple(sections["educacion"], "titulo", "institucion")
-
     if "idiomas" in sections:
         for key, value in LANG_NAMES.items():
             for ln in sections["idiomas"]:
@@ -111,7 +179,6 @@ def parse_cv(text: str) -> dict[str, Any]:
                     result["idiomas"].append({"nombre": value, "nivel": ln.strip(), "descripcion": ""})
                     break
         result["idiomas"] = list({d["nombre"]: d for d in result["idiomas"]}.values())
-
     if "certificacion" in sections:
         for ln in sections["certificacion"]:
             clean = ln.strip(" •-*–\t")
@@ -122,8 +189,15 @@ def parse_cv(text: str) -> dict[str, Any]:
     found = [s for s in SKILL_VOCAB if s in skills_text.lower()]
     if not found:
         found = [s.strip(" •-*–") for s in sections.get("skills", []) if s.strip()][:25]
-    result["skills"] = [{"nombre": s, "categoria": "", "nivel": ""} for s in dict.fromkeys(found)]
-
+    for exp in result["experiencias"]:
+        found.extend(exp.get("skills", []))
+    result["skills"] = [
+        {"nombre": s, "categoria": "", "nivel": ""}
+        for s in _dedupe(found) if s.lower() != "ia"
+    ][:40]
+    for i, exp in enumerate(result["experiencias"]):
+        exp["skills"] = _dedupe(exp.get("skills", []))[:25]
+        exp["orden"] = i
     return result
 
 
@@ -137,72 +211,167 @@ def _match_header(line: str) -> str | None:
     return None
 
 
-def _split_experience(lines: list[str]) -> list[dict[str, Any]]:
-    blocks: list[list[str]] = []
-    current: list[str] = []
-    for ln in lines:
-        if not ln.strip():
-            continue
-        if DATE_RE.search(ln) and current:
-            blocks.append(current)
-            current = [ln]
+def _is_date_line(line: str) -> bool:
+    if not line or line.lstrip().startswith(("•", "o ", "- ")):
+        return False
+    if "|" in line or "—" in line:
+        return False
+    return bool(DATE_LINE_RE.match(line)) or (bool(DATE_RE.search(line)) and len(line) <= 45)
+
+
+def _is_entry_header(line: str) -> bool:
+    if not line or line.lstrip().startswith(("•", "o ")):
+        return False
+    if _is_date_line(line) or len(line) > 160:
+        return False
+    return "|" in line or "—" in line
+
+
+def _normalize_modalidad(value: str) -> str:
+    v = value.lower()
+    if "hibrid" in v or "hybrid" in v:
+        return "Híbrido"
+    if "remot" in v or "teletrabajo" in v or "remote" in v:
+        return "Remoto"
+    if "presencial" in v or "en sitio" in v or "onsite" in v or "oficina" in v:
+        return "En sitio"
+    return value.strip()
+
+
+def _entry_info(line: str) -> dict[str, Any]:
+    left, sep, right = line.partition("—")
+    if not sep:
+        left, sep, right = line.partition(" – ")
+    if not sep:
+        left, sep, right = line.partition(" - ")
+    parts = [p.strip() for p in left.split("|") if p.strip()]
+    cargo = DATE_RE.sub("", parts[0] if parts else "").strip(" -–|\t")
+    empresa = DATE_RE.sub("", " | ".join(parts[1:])).strip(" -–|\t")
+    modalidad = ""
+    ubicacion = ""
+    if right.strip():
+        pieces = [p.strip() for p in right.split(",") if p.strip()]
+        first = pieces[0] if pieces else ""
+        if re.search(r"remot|hibrid|presencial|en sitio|onsite|oficina|teletrabajo", first, re.IGNORECASE):
+            modalidad = _normalize_modalidad(first)
+            ubicacion = ", ".join(pieces[1:])
         else:
-            current.append(ln)
-    if current:
-        blocks.append(current)
+            ubicacion = ", ".join(pieces)
+    return {
+        "cargo": cargo[:120], "empresa": empresa[:120],
+        "ubicacion": ubicacion[:120], "modalidad": modalidad,
+        "fecha_inicio": "", "fecha_fin": "", "actual": 0,
+        "descripcion": "", "logros": [], "skills": [],
+    }
 
+
+def _split_dates(text: str) -> tuple[str, str, int]:
+    tokens = DATE_RE.findall(text)
+    actual = 1 if re.search(r"presente|actual|hoy|now|current", text, re.IGNORECASE) else 0
+    if not tokens:
+        return "", "", actual
+    inicio = tokens[0]
+    fin = tokens[1] if len(tokens) > 1 else ""
+    return inicio, "" if actual else fin, actual
+
+
+def _split_experience(lines: list[str]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for block in blocks[:12]:
-        dates = DATE_RE.findall(" ".join(block))
-        date_str = dates[0] if dates else ""
-        parts = [ln.strip(" •-*–\t") for ln in block if ln.strip()]
-        if not parts:
+    current: dict[str, Any] | None = None
+    for raw in lines:
+        line = raw.strip()
+        if not line:
             continue
-        header = parts[0]
-        clean_header = re.sub(DATE_RE, "", header).strip(" -–|\t")
-        if clean_header:
-            header = clean_header
-        fecha_inicio, fecha_fin = _split_dates(date_str)
-        logros = [p for p in parts[1:] if len(p) > 8]
-        out.append({
-            "cargo": header[:120],
-            "empresa": "",
-            "ubicacion": "",
-            "modalidad": "",
-            "fecha_inicio": fecha_inicio,
-            "fecha_fin": fecha_fin,
-            "actual": 1 if re.search(r"actual|present|hoy|now", date_str, re.IGNORECASE) else 0,
-            "descripcion": "",
-            "logros": logros[:15],
-            "skills": [],
-            "orden": len(out),
-        })
-    return out
+        if _is_entry_header(line):
+            if current:
+                out.append(current)
+            current = _entry_info(line)
+            continue
+        if _is_date_line(line):
+            if current is None:
+                continue
+            inicio, fin, actual = _split_dates(line)
+            current["fecha_inicio"] = inicio
+            current["fecha_fin"] = fin
+            current["actual"] = actual
+            continue
+        if current is None:
+            current = {
+                "cargo": line[:120], "empresa": "", "ubicacion": "", "modalidad": "",
+                "fecha_inicio": "", "fecha_fin": "", "actual": 0,
+                "descripcion": "", "logros": [], "skills": [],
+            }
+            continue
+        bullet = re.match(r"^[•o]\s*(.*)$", line)
+        if bullet:
+            content = bullet.group(1).strip()
+            low = content.lower()
+            if low.startswith("logros"):
+                continue
+            if re.match(r"^tecnolog", low):
+                tail = content.split(":", 1)[-1]
+                current["skills"].extend(
+                    s.strip(" .") for s in re.split(r"[,|]", tail) if s.strip(" .")
+                )
+                continue
+            current["logros"].append(content)
+            continue
+        if current["logros"]:
+            current["logros"][-1] += " " + line
+        else:
+            current["descripcion"] = (current["descripcion"] + " " + line).strip()
+    if current:
+        out.append(current)
 
-
-def _split_dates(date_str: str) -> tuple[str, str]:
-    if not date_str:
-        return "", ""
-    parts = re.split(r"\s*[-–a]\s*", date_str, maxsplit=1)
-    return parts[0].strip(), parts[1].strip() if len(parts) > 1 else ""
+    result: list[dict[str, Any]] = []
+    for item in out[:20]:
+        item["logros"] = [x.strip() for x in item["logros"] if len(x.strip()) > 3][:20]
+        item["skills"] = _dedupe(item["skills"])[:25]
+        result.append(item)
+    for i, item in enumerate(result):
+        item["orden"] = i
+    return result
 
 
 def _split_simple(lines: list[str], first: str, second: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    current: dict[str, Any] = {}
+    current: dict[str, Any] | None = None
     for ln in lines:
         clean = ln.strip(" •-*–\t")
         if not clean:
             continue
-        if DATE_RE.search(clean) and current:
-            out.append(current)
-            current = {}
-        if not current:
-            current = {first: clean[:120], second: "", "descripcion": "", "orden": len(out)}
-        else:
+        if DATE_RE.search(clean) and ("|" in clean or len(clean) < 60):
+            if current:
+                out.append(current)
+            inicio, fin, _ = _split_dates(clean)
+            rest = DATE_RE.sub("", clean, count=1).strip(" -–|\t")
+            parts = [p.strip() for p in rest.split("|") if p.strip()]
+            current = {
+                first: (parts[0] if parts else rest)[:120],
+                second: (parts[1] if len(parts) > 1 else "")[:120],
+                "fecha_inicio": inicio, "fecha_fin": fin,
+                "descripcion": "", "orden": len(out),
+            }
+        elif current:
             current["descripcion"] = (current.get("descripcion", "") + " " + clean).strip()
+        else:
+            current = {first: clean[:120], second: "", "fecha_inicio": "", "fecha_fin": "", "descripcion": "", "orden": 0}
     if current:
         out.append(current)
     for i, item in enumerate(out):
         item["orden"] = i
     return out[:12]
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    kept: list[str] = []
+    for raw in items:
+        value = str(raw).strip(" .,;")
+        if not value:
+            continue
+        key = value.casefold()
+        if any(key == k.casefold() or k.casefold() in key for k in kept):
+            continue
+        kept = [k for k in kept if key not in k.casefold()]
+        kept.append(value)
+    return kept

@@ -94,7 +94,7 @@ PROVIDER_CATALOG: list[dict[str, Any]] = [
         "key_url": "https://aistudio.google.com/apikey",
         "docs_url": "https://ai.google.dev/gemini-api/docs/openai",
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "model": "gemini-helium", "needs_key": True,
+        "model": "gemini-2.5-flash", "needs_key": True,
     },
     {
         "id": "ollama", "name": "Ollama (local)", "builtin": True, "style": "ollama",
@@ -457,6 +457,29 @@ def detect_language(text: str) -> str:
                 scores[lang] += 1
     best = max(scores, key=scores.get)
     return best if scores[best] > 0 else "es"
+
+
+# -------------------------------------------------------------- parse CV ----
+
+CV_PARSE_SYSTEM = SYSTEM_GROUNDING + (
+    " Extrae los datos de un currículum. Devuelve exactamente este JSON: "
+    "{\"profile\":{\"nombre\":\"\",\"email\":\"\",\"telefono\":\"\",\"ubicacion\":\"\","
+    "\"linkedin\":\"\",\"github\":\"\",\"web\":\"\",\"titulo\":\"\",\"resumen\":\"\"},"
+    "\"experiencias\":[{\"cargo\":\"\",\"empresa\":\"\",\"ubicacion\":\"\",\"modalidad\":\"\","
+    "\"fecha_inicio\":\"\",\"fecha_fin\":\"\",\"actual\":false,\"logros\":[],\"skills\":[],\"descripcion\":\"\"}],"
+    "\"educacion\":[{\"titulo\":\"\",\"institucion\":\"\",\"fecha_inicio\":\"\",\"fecha_fin\":\"\",\"descripcion\":\"\"}],"
+    "\"idiomas\":[{\"nombre\":\"\",\"nivel\":\"\",\"descripcion\":\"\"}],"
+    "\"certificaciones\":[{\"nombre\":\"\",\"emisor\":\"\",\"fecha\":\"\",\"url\":\"\"}],"
+    "\"skills\":[{\"nombre\":\"\",\"categoria\":\"\",\"nivel\":\"\"}]}. "
+    "Cada logro va en un elemento separado, con el texto literal del CV. "
+    "Separa cargo, empresa, modalidad y país aunque estén en la misma línea. "
+    "No resumas, no agrupes cargos distintos y no inventes datos: si algo no aparece, deja el campo vacío."
+)
+
+
+def extract_cv(text: str) -> dict[str, Any]:
+    """Estructura el texto de un CV usando el motor de IA configurado."""
+    return _chat_json(CV_PARSE_SYSTEM, (text or "")[:30000])
 
 
 # ------------------------------------------------------------ parse oferta ----

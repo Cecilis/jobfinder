@@ -7,7 +7,7 @@ Tus datos se quedan en tu máquina: SQLite en `data/jobfinder.db`, sin cuentas n
 ## Características
 
 - **Mi data**: perfil, experiencia, logros afinables, educación, habilidades, idiomas y certificaciones.
-- **Importar CV** desde `.txt`, `.docx` o `.pdf` con vista previa antes de aplicar.
+- **Importar CV** desde `.txt`, `.docx` o `.pdf` con vista previa antes de aplicar; usa el motor de IA si está activo y un parser local como respaldo.
 - **Postulaciones**: alta manual o automática pegando una URL o el texto de la oferta.
 - **Campos de la oferta**: fecha/hora de publicación, detalle, cargo, requisitos, idiomas, salario publicado, salario pedido, modalidad, país, países admitidos, estado y notas.
 - **Compatibilidad**: score 0–100, coincidencias, requisitos no encontrados y consejos.

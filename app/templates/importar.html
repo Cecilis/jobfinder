@@ -18,7 +18,10 @@
 <section class="card">
   <div class="card-head">
     <h2>Vista previa</h2>
-    <form method="post" action="/importar/{{ import_id }}/aplicar"><button class="btn primary" type="submit">Aplicar a mi perfil</button></form>
+    <div class="actions">
+      <span class="pill {{ 'ok' if metodo == 'IA' }}">{{ 'Extraído con ' + ia.active if metodo == 'IA' else 'Parser local (sin IA)' }}</span>
+      <form method="post" action="/importar/{{ import_id }}/aplicar"><button class="btn primary" type="submit">Aplicar a mi perfil</button></form>
+    </div>
   </div>
   <p class="muted">Se agregará solo lo que no esté repetido. Nada se inventa.</p>
   <div class="detail-grid">

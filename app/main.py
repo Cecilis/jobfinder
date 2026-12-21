@@ -163,14 +163,26 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
     dest = UPLOADS_DIR / f"{uuid.uuid4().hex}{suffix}"
     dest.write_bytes(await archivo.read())
     try:
-        data = parsers.parse_cv(parsers.extract_text(dest))
+        texto = parsers.extract_text(dest)
     except Exception as exc:
         return templates.TemplateResponse(request, "importar.html", ctx(
             request, active="perfil", resultado=None, error=f"No se pudo importar: {exc}"))
+
+    motor = ai.resolve_provider()
+    data = None
+    if motor and motor["id"] != "none":
+        try:
+            data = parsers.parse_cv_ai(texto)
+        except Exception:
+            data = None
+    if data is None:
+        data = parsers.parse_cv(texto)
+
     import_id = uuid.uuid4().hex
     _imports[import_id] = data
     return templates.TemplateResponse(request, "importar.html", ctx(
-        request, active="perfil", resultado=data, import_id=import_id))
+        request, active="perfil", resultado=data, import_id=import_id,
+        metodo=data.get("metodo", "reglas")))
 
 
 @app.post("/importar/{import_id}/aplicar")

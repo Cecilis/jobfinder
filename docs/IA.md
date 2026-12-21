@@ -85,7 +85,7 @@ Nota: los motores personalizados con estilo OpenAI no envían `response_format`,
       "style": "openai",
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
       "api_key": "AIzaTU_API_KEY_AQUI",
-      "model": "gemini-helium"
+      "model": "gemini-2.5-flash"
     }
   ]
 }
@@ -95,7 +95,7 @@ Qué cambiar respecto a la configuración inicial:
 
 1. `"provider": "none"` → `"provider": "gemini"`. Ese valor debe coincidir con el `id` del motor. Si prefieres seguir en modo reglas, déjalo en `none`.
 2. `"api_key": ""` → pega tu key de <https://aistudio.google.com/apikey> (empieza por `AIza`).
-3. `"model"` → el ID exacto del modelo disponible para tu key. El ejemplo usa `gemini-helium`, que aparece en la documentación oficial. Para listar los tuyos:
+3. `"model"` → el ID exacto del modelo disponible para tu key. El ejemplo usa `gemini-2.5-flash`. Para listar los tuyos:
 
    ```bash
    curl https://generativelanguage.googleapis.com/v1beta/openai/models \
@@ -104,7 +104,11 @@ Qué cambiar respecto a la configuración inicial:
 
 4. No añadas `/chat/completions` a `base_url`: la app lo agrega sola. Tampoco barra final.
 
-Tras guardar el archivo, recarga la página. La etiqueta de la barra superior debe mostrar `Gemini (gemini-helium)` y el botón **Probar conexión** debe responder «Conexión correcta». Si sale `400 INVALID_ARGUMENT`, el modelo no existe para tu key; cópialo de la lista del punto 3.
+Tras guardar el archivo, recarga la página. La etiqueta de la barra superior debe mostrar `Gemini (gemini-2.5-flash)` y el botón **Probar conexión** debe responder «Conexión correcta». Si sale `400 INVALID_ARGUMENT` o `503`, el modelo no está disponible para tu key; cópialo de la lista del punto 3.
+
+## Importar CV con IA
+
+Con un motor activo, **Importar CV** envía el texto extraído del archivo al modelo para separar perfil, experiencia (cargo, empresa, fechas, modalidad y logros), educación, idiomas, certificaciones y habilidades. La vista previa indica «Extraído con <motor>». Si el motor falla, se usa automáticamente el parser local, que entiende fechas mes/año (`Junio 2026 – Presente`) y encabezados `Cargo | Empresa — Remoto, País`. En ambos casos se aplica la regla de no inventar y puedes editar todo antes de aplicar.
 
 Para hacerlo desde la interfaz en vez de a mano, los valores del formulario son los mismos: nombre `Gemini`, estilo **OpenAI-compatible**, base URL `https://generativelanguage.googleapis.com/v1beta/openai`, modelo y API key. Luego **Usar este** y **Probar conexión**.
 
