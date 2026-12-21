@@ -324,9 +324,13 @@ def oferta_analizar(item_id: int):
 
     lang = oferta.get("cv_idioma") or ai.detect_language(
         " ".join([oferta.get("titulo", ""), oferta.get("detalle", "")]))
+    motor = ai.resolve_provider()
+    tailored = None
+    if motor and motor["id"] != "none":
+        tailored = ai.tailor_cv(perfil, exps, skills, oferta)
     generated = cvlib.build_cv(
         perfil, exps, db.get_all("educacion"), db.get_all("idioma"),
-        db.get_all("certificacion"), skills, oferta, lang,
+        db.get_all("certificacion"), skills, oferta, lang, tailored,
     )
     base = CV_DIR / str(item_id)
     (base.with_suffix(".txt")).write_text(cvlib.to_text(generated), encoding="utf-8")
@@ -405,6 +409,14 @@ async def config_guardar(request: Request):
 @app.post("/api/probar-ia")
 async def api_probar_ia():
     return JSONResponse(ai.test_provider())
+
+
+@app.post("/api/modelos")
+async def api_modelos(request: Request):
+    body = await request.json()
+    return JSONResponse(ai.list_models(
+        str(body.get("id", "")), str(body.get("base_url", "")), str(body.get("api_key", ""))
+    ))
 
 
 # ------------------------------------------------------------- conectar ----

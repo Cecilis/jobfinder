@@ -52,6 +52,44 @@ def _relevance(text: str, keywords: set[str]) -> int:
     return len(_tokens(text) & keywords)
 
 
+def _valid_tailored(
+    tailored: dict[str, Any] | None,
+    profile: dict[str, Any],
+    experiencias: list[dict[str, Any]],
+    skills: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Acepta la propuesta de IA solo si todo el texto es literal del perfil."""
+    if not tailored:
+        return None
+    resumen_original = str(profile.get("resumen", "")).strip()
+    literales = {resumen_original}
+    for e in experiencias:
+        literales.update(str(x).strip() for x in (e.get("logros") or []))
+    literales.update(str(s.get("nombre", "")).strip() for s in skills)
+    literales.discard("")
+
+    def limpiar(value: Any) -> list[str]:
+        return [str(x).strip() for x in (value or []) if str(x).strip()]
+
+    resumen = str(tailored.get("resumen", "")).strip()
+    if resumen and resumen not in resumen_original and resumen not in literales:
+        return None
+
+    por_exp: dict[Any, list[str]] = {}
+    for item in tailored.get("experiencias") or []:
+        if not isinstance(item, dict):
+            return None
+        logros = limpiar(item.get("logros"))
+        if any(x not in literales for x in logros):
+            return None
+        por_exp[item.get("id")] = logros
+
+    orden_skills = limpiar(tailored.get("skills"))
+    if any(x not in literales for x in orden_skills):
+        return None
+    return {"resumen": resumen, "experiencias": por_exp, "skills": orden_skills}
+
+
 def build_cv(
     profile: dict[str, Any],
     experiencias: list[dict[str, Any]],
@@ -61,6 +99,7 @@ def build_cv(
     skills: list[dict[str, Any]],
     job: dict[str, Any] | None = None,
     language: str = "es",
+    tailored: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     job = job or {}
     lang = language if language in HEADINGS else "en"
@@ -82,8 +121,11 @@ def build_cv(
         if value:
             contact.append(f"{label}: {value}")
 
+    # La propuesta de IA se usa solo si todo su texto existe literalmente en el perfil.
+    propuesta = _valid_tailored(tailored, profile, experiencias, skills)
+
     # --- resumen (texto literal del perfil) ---
-    summary = str(profile.get("resumen", "")).strip()
+    summary = (propuesta["resumen"] if propuesta and propuesta["resumen"] else str(profile.get("resumen", "")).strip())
 
     # --- experiencia: reordenar logros y cargos por relevancia ---
     exp_blocks: list[dict[str, Any]] = []
@@ -91,7 +133,11 @@ def build_cv(
         " ".join([x.get("cargo", "")] + list(x.get("logros", []) or []) + list(x.get("skills", []) or [])), keywords
     )):
         logros = list(e.get("logros", []) or [])
-        logros.sort(key=lambda b: -_relevance(b, keywords))
+        if propuesta and e.get("id") in propuesta["experiencias"]:
+            preferidos = propuesta["experiencias"][e.get("id")]
+            logros = [b for b in preferidos if b in logros] + [b for b in logros if b not in preferidos]
+        else:
+            logros.sort(key=lambda b: -_relevance(b, keywords))
         exp_blocks.append({
             "titulo": str(e.get("cargo", "")).strip(),
             "empresa": str(e.get("empresa", "")).strip(),
@@ -123,7 +169,11 @@ def build_cv(
     } for x in certificaciones if str(x.get("nombre", "")).strip()]
 
     skill_names = [str(x.get("nombre", "")).strip() for x in skills if str(x.get("nombre", "")).strip()]
-    skill_names.sort(key=lambda s: -_relevance(s, keywords))
+    if propuesta and propuesta["skills"]:
+        orden = propuesta["skills"]
+        skill_names = [s for s in orden if s in skill_names] + [s for s in skill_names if s not in orden]
+    else:
+        skill_names.sort(key=lambda s: -_relevance(s, keywords))
 
     return {
         "idioma": lang,

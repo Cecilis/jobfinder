@@ -95,6 +95,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
 .flash.error { background: var(--danger-soft); border-color: #fecaca; color: #991b1b; }
 .flash.hide { opacity: 0; transform: translateY(-6px); pointer-events: none; }
 .inline-ok, .inline-error { font-size: 11.5px; padding: 6px 9px; border-radius: 6px; margin-bottom: 9px; }
+.modelo-row { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
+.modelo-row input { margin: 0; flex: 1; min-width: 0; }
+.modelo-row .btn { flex: none; }
+#modelos-estado { display: block; margin-top: 3px; }
 .inline-ok { background: var(--ok-soft); color: #065f46; }
 .inline-error { background: var(--danger-soft); color: #991b1b; }
 

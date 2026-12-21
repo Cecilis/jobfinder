@@ -12,7 +12,7 @@ Tus datos se quedan en tu máquina: SQLite en `data/jobfinder.db`, sin cuentas n
 - **Campos de la oferta**: fecha/hora de publicación, detalle, cargo, requisitos, idiomas, salario publicado, salario pedido, modalidad, país, países admitidos, estado y notas.
 - **Compatibilidad**: score 0–100, coincidencias, requisitos no encontrados y consejos.
 - **CV ATS** adaptado a cada oferta e idioma, en `.docx`, `.txt`, `.html` y `.md`.
-- **IA opcional**: funciona sin API key (reglas), admite OpenAI, Anthropic, Ollama y motores personalizados, con asistente **Conectar** para darlos de alta y botón para desconectarlos.
+- **IA opcional**: funciona sin API key (reglas), admite OpenAI, Anthropic, Ollama y motores personalizados; el asistente **Conectar** da de alta, lista los modelos disponibles con tu key, activa y desconecta. Si está activa se usa para ofertas, importación de CV, análisis, idioma y CV; si no, todo cae a reglas.
 
 ## Requisitos
 

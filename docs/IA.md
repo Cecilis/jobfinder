@@ -120,7 +120,10 @@ En **Conectar IA** (`/conectar`) hay **un solo formulario** para todos los motor
 
 1. Elige el motor en el desplegable (OpenAI, Anthropic, Gemini, Ollama o cualquiera que hayas agregado). Los campos comunes —nombre, estilo de API, base URL y modelo— se rellenan automáticamente con los valores de ese motor.
 2. Pulsa **«Abrir página de clave ↗»**: se abre el sitio oficial donde se genera la API key. Si la key ya estaba guardada, déjala vacía para conservarla.
-3. Pulsa **«Conectar y activar»** y después **«Probar conexión»** para verificar que responde en JSON.
+3. Pulsa **«Cargar modelos»** para consultar, con esa misma key, los modelos disponibles en tu cuenta. Se muestran en la ayuda del campo **Modelo**, para que elijas uno que realmente tengas. También se cargan solos al cambiar de motor si ya hay una key guardada.
+4. Pulsa **«Conectar y activar»** y después **«Probar conexión»** para verificar que responde en JSON.
+
+La consulta usa el endpoint de modelos de cada proveedor: `/models` para OpenAI-compatible y Anthropic (con `Authorization: Bearer` o `x-api-key` según corresponda) y `/api/tags` para Ollama. No necesitas registrar ninguna app: basta la API key. Si el proveedor no permite listar modelos, el campo sigue aceptando el ID escrito a mano.
 
 Debajo, la sección **«Motores conectados»** es solo una lista: cada motor tiene su botón **«Desconectar»**. Para los integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. No hay otros lugares para dar de alta o quitar motores: todo está en **Conectar IA**.
 
@@ -129,9 +132,14 @@ Este flujo **no es OAuth**: un `connect` como el de OpenCode requiere registrar 
 ## Qué hace cada función con IA
 
 - **Extraer datos de una oferta**: convierte texto/URL en los campos estructurados de `oferta`.
+- **Importar un CV**: separa perfil, cargos, fechas, logros, educación e idiomas desde un archivo.
 - **Analizar compatibilidad**: genera score, coincidencias, faltantes y consejos.
+- **Adaptar el CV**: propone el orden de logros y habilidades más relevante para la oferta.
 - **Afinar un logro**: reescribe una línea para expresarla mejor.
 - **Detectar idioma**: decide el idioma del CV generado.
+- **Listar modelos**: consulta los modelos disponibles con tu credencial.
+
+En todas las funciones, si no hay motor activo o la llamada falla, se usa el método heurístico correspondiente. Las propuestas de la IA que afectan al CV se validan carácter por carácter contra tus datos: si aparece cualquier texto que no esté literalmente en tu perfil, se descarta la propuesta y se usa el orden determinista.
 
 ## Regla de «no inventar»
 

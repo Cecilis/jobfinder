@@ -337,6 +337,44 @@ def configured_engines() -> list[dict[str, Any]]:
     return out
 
 
+def list_models(provider_id: str = "", base_url: str = "", api_key: str = "") -> dict[str, Any]:
+    """Consulta los modelos disponibles usando la credencial del proveedor.
+
+    - OpenAI-compatible: GET {base_url}/models
+    - Anthropic: GET {base_url}/models con x-api-key
+    - Ollama: GET {base_url}/api/tags
+    """
+    cfg = load_config()
+    pid = str(provider_id or cfg.get("provider", "none"))
+    p = None
+    if pid in BUILTIN_DEFAULTS or any(str(x.get("id", "")) == pid for x in cfg.get("custom", [])):
+        p = resolve_provider({"provider": pid, **{k: cfg.get(k, {}) for k in BUILTIN_DEFAULTS}, "custom": cfg.get("custom", [])})
+    if p is None:
+        return {"ok": False, "modelos": [], "error": "Motor no encontrado"}
+
+    url = str(base_url or p["base_url"]).strip().rstrip("/")
+    key = str(api_key if api_key else p["api_key"]).strip()
+    try:
+        if p["style"] == "ollama":
+            resp = requests.get(url + "/api/tags", timeout=30)
+            resp.raise_for_status()
+            nombres = [m.get("name", "") for m in resp.json().get("models", [])]
+        else:
+            headers = {"Content-Type": "application/json"}
+            if key:
+                if p["style"] == "anthropic":
+                    headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+                else:
+                    headers["Authorization"] = f"Bearer {key}"
+            resp = requests.get(url + "/models", headers=headers, timeout=30)
+            resp.raise_for_status()
+            nombres = [m.get("id", "") for m in resp.json().get("data", [])]
+        modelos = sorted({n.removeprefix("models/") for n in nombres if n})
+        return {"ok": True, "modelos": modelos[:80], "error": ""}
+    except Exception as exc:
+        return {"ok": False, "modelos": [], "error": str(exc)}
+
+
 def test_provider() -> dict[str, Any]:
     """Prueba rápida del motor activo; nunca modifica datos del perfil."""
     try:
@@ -759,6 +797,51 @@ def _rule_analyze(profile, experiencias, job, skills) -> dict[str, Any]:
         "resumen_sugerido": profile.get("resumen", ""),
         "metodo": "reglas (sin IA)",
     }
+
+
+# ---------------------------------------------------- adaptar el CV ----
+
+TAILOR_SYSTEM = SYSTEM_GROUNDING + (
+    " Adapta un CV a una oferta. Devuelve exactamente este JSON: "
+    "{\"resumen\":\"\",\"experiencias\":[{\"id\":0,\"logros\":[\"...\"]}],\"skills\":[\"...\"]}. "
+    "resumen = una frase del resumen original del perfil, copiada literalmente (puedes recortar, no añadir). "
+    "experiencias = para cada id de cargo, sus logros REORDENADOS por relevancia a la oferta; "
+    "copia cada logro EXACTAMENTE como está, sin cambiar ni una palabra. "
+    "skills = nombres de habilidades del perfil ordenados por relevancia, copiados exactamente. "
+    "No elimines logros con información importante. No inventes ni reescribas nada."
+)
+
+
+def tailor_cv(
+    profile: dict[str, Any],
+    experiencias: list[dict[str, Any]],
+    skills: list[dict[str, Any]],
+    job: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Propone orden y resumen para el CV. El llamador valida que todo sea literal."""
+    try:
+        payload = {
+            "resumen_original": profile.get("resumen", ""),
+            "experiencias": [
+                {"id": e.get("id"), "cargo": e.get("cargo", ""), "logros": e.get("logros", []) or []}
+                for e in experiencias
+            ],
+            "skills": [s.get("nombre", "") for s in skills],
+            "oferta": {
+                "titulo": job.get("titulo", ""),
+                "requisitos": job.get("requisitos", []) or [],
+                "detalle": job.get("detalle", ""),
+            },
+        }
+        result = _chat_json(TAILOR_SYSTEM, json.dumps(payload, ensure_ascii=False))
+        if not isinstance(result, dict):
+            return None
+        result.setdefault("resumen", "")
+        result.setdefault("experiencias", [])
+        result.setdefault("skills", [])
+        return result
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------- afinar texto ----

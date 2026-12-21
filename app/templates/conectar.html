@@ -30,7 +30,14 @@
         </select>
       </label>
       <label>Base URL <input name="motor_base" id="f-base" required></label>
-      <label>Modelo <input name="motor_model" id="f-model" required></label>
+      <label>Modelo
+        <span class="modelo-row">
+          <input name="motor_model" id="f-model" list="modelos" required>
+          <button class="btn small" type="button" id="btn-modelos">Cargar modelos</button>
+        </span>
+        <datalist id="modelos"></datalist>
+        <span class="muted" id="modelos-estado"></span>
+      </label>
     </div>
     <input type="hidden" name="motor_id" id="f-id">
     <label>API key <span class="hint" id="pista-key"></span><input type="password" name="motor_key" id="f-key" autocomplete="off"></label>
@@ -81,7 +88,29 @@ function cargar() {
     : (o.has_key ? 'Ya hay key guardada; déjalo vacío para conservarla.' : 'Pega la key del proveedor.');
   btnAbrir.disabled = !o.key_url; btnAbrir.dataset.url = o.key_url || '';
   linkDocs.href = o.docs_url || '#'; linkDocs.style.display = o.docs_url ? '' : 'none';
+  document.getElementById('modelos').replaceChildren();
+  document.getElementById('modelos-estado').textContent = '';
+  if (o.has_key) cargarModelos(true);
 }
+async function cargarModelos(silencioso) {
+  const out = document.getElementById('modelos-estado');
+  if (!silencioso) out.textContent = 'Consultando modelos…';
+  try {
+    const res = await fetch('/api/modelos', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: f.id.value, base_url: f.base.value, api_key: f.key.value})
+    });
+    const data = await res.json();
+    const dl = document.getElementById('modelos');
+    dl.replaceChildren(...(data.modelos || []).map(m => {
+      const op = document.createElement('option'); op.value = m; return op;
+    }));
+    out.textContent = data.ok
+      ? (data.modelos.length + ' modelos disponibles')
+      : ('No se pudieron listar: ' + (data.error || 'sin detalle'));
+  } catch (e) { if (!silencioso) out.textContent = 'Error: ' + e.message; }
+}
+document.getElementById('btn-modelos').addEventListener('click', () => cargarModelos(false));
 sel.addEventListener('change', cargar);
 btnAbrir.addEventListener('click', () => { if (btnAbrir.dataset.url) window.open(btnAbrir.dataset.url, '_blank', 'noopener'); });
 cargar();
