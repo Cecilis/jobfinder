@@ -4,7 +4,7 @@ Flujo recomendado, de principio a fin.
 
 ## 1. Preparar tu información base
 
-Entra en **Mi data** (`/perfil`) y completa, en este orden:
+Entra en **Data** (`/perfil`) y completa, en este orden:
 
 1. **Datos personales**: nombre, título profesional, email, teléfono, ubicación, LinkedIn, GitHub y web.
 2. **Resumen profesional**: 3–5 líneas con años de experiencia, stack y tipo de proyectos. Es el texto que aparecerá arriba del CV; mientras más concreto, mejor.
@@ -72,10 +72,14 @@ En **Entrevistas**:
 3. **Soporte para entrevistas por oferta**: elige la oferta (combo `empresa - fecha - cargo`) y genera preguntas para preparar la entrevista. Los marcadores de la oferta quedan como puntos a mencionar.
 4. Responde en texto libre: largo o corto, sin formato. **Las respuestas se guardan por pregunta** y las ya respondidas no se borran al regenerar preguntas. Si una pregunta nueva se parece a otra que ya respondiste, se muestra tu respuesta anterior como referencia con el botón **Usar esta respuesta**.
 5. Pulsa **Extraer marcadores**. La IA propone datos concretos, pero **solo se guardan los que aparecen literalmente en tus respuestas**. Sin IA activa se usa un respaldo local que copia literalmente habilidades y frases de acción/cifras.
-6. Acepta o descarta cada marcador. Con **Añadir a logros** o **Añadir a habilidades** lo incorporas a la experiencia o proyecto para que quede guardado y lo puedas ajustar en **Mi data**. Los marcadores generales de habilidad se añaden a tus habilidades; los generales de logro se incluyen en «Competencias adicionales» del CV.
+6. Acepta o descarta cada marcador. Con **Añadir a logros** o **Añadir a habilidades** lo incorporas a la experiencia o proyecto para que quede guardado y lo puedas ajustar en **Data**. Los marcadores generales de habilidad se añaden a tus habilidades; los generales de logro se incluyen en «Competencias adicionales» del CV.
 
 Esto permite mejorar el CV sin inventar: no se añade nada que no hayas escrito tú, pero se expresa desde la perspectiva de lo que el reclutador y el ATS necesitan ver.
 
 ## 5. Ir afinando
 
-Vuelve a **Mi data** cuando quieras: cualquier cambio que hagas se reflejará en los nuevos CVs que generes. Las ofertas ya analizadas conservan su CV anterior hasta que pulses *Analizar* de nuevo.
+Vuelve a **Data** cuando quieras: cualquier cambio que hagas se reflejará en los nuevos CVs que generes. Las ofertas ya analizadas conservan su CV anterior hasta que pulses *Analizar* de nuevo.
+
+## 6. Panel de Inicio
+
+**Inicio** resume tu avance sin salir de la app: experiencias laborales, experiencia acumulada calculada con las fechas de tus cargos, ofertas registradas y aplicadas, CVs generados, CVs de prueba guardados, compatibilidad media, habilidades del perfil y habilidades con más experiencia (según los cargos y proyectos donde las has asignado), postulaciones por estado, preguntas respondidas, marcadores activos y últimos CV generados. El menú superior queda en **Inicio · Importar CV · Data · Ofertas · Modelos IA**; la indagación y las entrevistas se abren desde Data, desde cada oferta o desde las tarjetas de Inicio.

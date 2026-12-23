@@ -6,7 +6,8 @@ Tus datos se quedan en tu máquina: SQLite en `data/jobfinder.db`, sin cuentas n
 
 ## Características
 
-- **Mi data**: perfil, experiencia con indagación automática al crear un cargo, proyectos personales en sección propia (destacados o relevantes para la oferta), logros afinables, educación, habilidades, idiomas y certificaciones.
+- **Inicio**: dashboard con totales del perfil (experiencias, años acumulados, habilidades más usadas en cargos/proyectos, ofertas y aplicadas, CVs generados, compatibilidad media, entrevistas y marcadores) y últimas postulaciones.
+- **Data**: perfil, experiencia con indagación automática al crear un cargo, proyectos personales en sección propia (destacados o relevantes para la oferta), logros afinables, educación, habilidades, idiomas y certificaciones.
 - **Importar CV** desde `.txt`, `.docx` o `.pdf` con vista previa antes de aplicar; detecta también **proyectos personales** y permite elegir **complementar** la data existente o **reemplazar** las secciones que trae el CV nuevo. Usa el motor de IA si está activo y un parser local como respaldo. Las vistas previas persisten entre reinicios (30 días).
 - **Acciones con estado de carga**: al enviar un formulario se bloquean los botones relacionados y se muestra un loader hasta que responde el servidor.
 - **Postulaciones**: alta manual o automática pegando una URL o el texto de la oferta.
@@ -15,7 +16,7 @@ Tus datos se quedan en tu máquina: SQLite en `data/jobfinder.db`, sin cuentas n
 - **Compatibilidad**: score 0–100, coincidencias, requisitos no encontrados y consejos.
 - **Historial de CV por oferta**: cada análisis guarda una versión consultable, descargable y restaurable sin llamar a la IA.
 - **CV ATS** adaptado a cada oferta e idioma, en `.docx`, `.txt`, `.html` y `.md`.
-- **IA opcional**: funciona sin API key (reglas), admite OpenAI, Anthropic, Ollama y motores personalizados; el asistente **Conectar** da de alta, lista los modelos disponibles con tu key, activa y desconecta. Si está activa se usa para ofertas, importación de CV, análisis, idioma y CV; si no, todo cae a reglas.
+- **IA opcional**: funciona sin API key (reglas), admite OpenAI, Anthropic, Ollama y motores personalizados; **Modelos IA** es el único lugar para dar de alta, listar modelos disponibles con tu key, activar, probar, desconectar o pasar a modo reglas. Si está activa se usa en todas las etapas; si no, todo cae a reglas.
 
 ## Requisitos
 
@@ -41,7 +42,7 @@ Requiere Python 3.10 o superior. La base de datos se crea automáticamente.
 
 ## Flujo de uso
 
-1. Completa **Mi data**, especialmente el resumen y los logros de cada cargo.
+1. Completa **Data**, especialmente el resumen y los logros de cada cargo. Revisa tu avance en **Inicio**.
 2. En **Postulaciones → Nueva oferta**, pega el texto o la URL y extrae los datos.
 3. Abre la oferta y pulsa **Analizar y generar CV**.
 4. Descarga el `.docx` (o imprime el `.html` a PDF) y aplica.
@@ -74,7 +75,7 @@ config.json     configuración local con claves (excluido de Git)
 
 ## Configuración de IA
 
-Sin configurar nada, la app usa reglas y coincidencia de palabras clave. Para mejorar la redacción, ve a **Configuración** y elige `openai`, `anthropic` u `ollama`. Las instrucciones enviadas al modelo prohíben expresamente inventar datos; si falla, se usa el respaldo automático. Ver [docs/IA.md](docs/IA.md).
+Sin configurar nada, la app usa reglas y coincidencia de palabras clave. Para mejorar la redacción, ve a **Modelos IA** y conecta `openai`, `anthropic`, `ollama` o un motor personalizado. Las instrucciones enviadas al modelo prohíben expresamente inventar datos; si falla, se usa el respaldo automático. Ver [docs/IA.md](docs/IA.md).
 
 ## Limitaciones
 

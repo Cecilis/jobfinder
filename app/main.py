@@ -5,6 +5,7 @@ import json
 import re
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from urllib.parse import quote, urlencode
 from pathlib import Path
 from typing import Any
@@ -136,10 +137,198 @@ SECCIONES: dict[str, dict[str, Any]] = {
 
 # ------------------------------------------------------------------ home ----
 
+_MONTHS_ES = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6,
+    "julio": 7, "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10,
+    "noviembre": 11, "diciembre": 12,
+    "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
+    "jul": 7, "ago": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dic": 12,
+}
+_PRESENT_WORDS = {"presente", "actual", "actualidad", "hoy", "present", "current", "now"}
+_ACCENTS = str.maketrans("áéíóúüñ", "aeiouun")
+
+
+def _parse_month(value: str | None) -> tuple[int, int] | None:
+    """Interpreta 'Junio 2026', '2026-06', '2026' o 'Presente' como (año, mes)."""
+    text = str(value or "").strip().lower().translate(_ACCENTS)
+    if not text:
+        return None
+    if text in _PRESENT_WORDS:
+        now = datetime.now()
+        return now.year, now.month
+    m = re.match(r"^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$", text)
+    if m:
+        year, month = int(m.group(1)), int(m.group(2))
+        return (year, month) if 1 <= month <= 12 else None
+    if re.match(r"^\d{4}$", text):
+        return int(text), 1
+    clean = re.sub(r"\bde\b", " ", re.sub(r"[,.]", " ", text))
+    parts = clean.split()
+    if len(parts) == 2:
+        if parts[0] in _MONTHS_ES and parts[1].isdigit():
+            return int(parts[1]), _MONTHS_ES[parts[0]]
+        if parts[1] in _MONTHS_ES and parts[0].isdigit():
+            return int(parts[0]), _MONTHS_ES[parts[1]]
+    return None
+
+
+def _experiencia_total_meses(experiencias: list[dict[str, Any]]) -> int:
+    """Meses acumulados de experiencia, uniendo tramos solapados sin duplicar."""
+    now = datetime.now()
+    now_index = now.year * 12 + (now.month - 1)
+    intervals: list[tuple[int, int]] = []
+    for e in experiencias:
+        start = _parse_month(e.get("fecha_inicio"))
+        if not start:
+            continue
+        if e.get("actual"):
+            end = (now.year, now.month)
+        else:
+            end = _parse_month(e.get("fecha_fin"))
+        if not end:
+            continue
+        s = start[0] * 12 + (start[1] - 1)
+        en = end[0] * 12 + (end[1] - 1)
+        if en < s or en > now_index + 12:  # descarta fechas invertidas o imposibles
+            continue
+        intervals.append((s, en))
+    if not intervals:
+        return 0
+    intervals.sort()
+    merged: list[list[int]] = []
+    for s, en in intervals:
+        if merged and s <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], en)
+        else:
+            merged.append([s, en])
+    return sum(en - s + 1 for s, en in merged)
+
+
+def _dashboard_metrics() -> dict[str, Any]:
+    experiencias = db.get_all("experiencia")
+    proyectos = db.get_all("proyecto")
+    ofertas = db.get_all("oferta", "fecha_captura DESC, id DESC")
+    cv_versions = db.get_all("cv_version", "id DESC")
+    previews = db.get_all("oferta_preview", "id DESC")
+    preguntas = db.get_all("entrevista", "id DESC")
+    marcadores = db.get_all("marcador", "id DESC")
+
+    total_meses = _experiencia_total_meses(experiencias)
+    anios, meses = divmod(total_meses, 12)
+    if anios:
+        detalle = f"{anios} año{'s' if anios != 1 else ''}"
+        if meses:
+            detalle += f" y {meses} mes{'es' if meses != 1 else ''}"
+        exp_card = {
+            "valor": str(anios),
+            "unidad": "año" if anios == 1 else "años",
+            "detalle": detalle,
+        }
+    elif total_meses:
+        exp_card = {
+            "valor": str(total_meses),
+            "unidad": "mes" if total_meses == 1 else "meses",
+            "detalle": "calculado con las fechas de tus cargos",
+        }
+    else:
+        exp_card = {
+            "valor": "—", "unidad": "",
+            "detalle": "agrega fechas a tus cargos para calcularlo",
+        }
+
+    skill_counts: dict[str, int] = {}
+    skill_names: dict[str, str] = {}
+    for item in list(experiencias) + list(proyectos):
+        seen: set[str] = set()
+        for raw in item.get("skills") or []:
+            name = str(raw).strip()
+            key = name.casefold()
+            if not name or key in seen:
+                continue
+            seen.add(key)
+            skill_counts[key] = skill_counts.get(key, 0) + 1
+            skill_names.setdefault(key, name)
+    ordered = sorted(
+        skill_counts.items(), key=lambda kv: (-kv[1], skill_names[kv[0]].casefold()))
+    max_count = ordered[0][1] if ordered else 0
+    top_skills = [{
+        "nombre": skill_names[k],
+        "count": c,
+        "percent": round(c / max_count * 100) if max_count else 0,
+    } for k, c in ordered[:10]]
+
+    estados_conocidos = ["Nueva", "Aplicada", "Entrevista", "Rechazada", "Oferta"]
+    estado_counts: dict[str, int] = {}
+    for o in ofertas:
+        est = str(o.get("estado") or "Nueva").strip() or "Nueva"
+        estado_counts[est] = estado_counts.get(est, 0) + 1
+    total_ofertas = len(ofertas)
+    orden_estados = estados_conocidos + [
+        e for e in estado_counts if e not in estados_conocidos
+    ]
+    pipeline = [{
+        "estado": e,
+        "count": estado_counts.get(e, 0),
+        "percent": round(estado_counts.get(e, 0) / total_ofertas * 100) if total_ofertas else 0,
+    } for e in orden_estados]
+    aplicadas = sum(
+        1 for o in ofertas
+        if (str(o.get("estado") or "Nueva").strip() or "Nueva") != "Nueva"
+    )
+    scores: list[float] = []
+    for o in ofertas:
+        if o.get("compatibilidad") is not None:
+            try:
+                scores.append(float(o["compatibilidad"]))
+            except (TypeError, ValueError):
+                pass
+    compatibilidad_media = round(sum(scores) / len(scores)) if scores else None
+
+    ofertas_map = {o["id"]: o for o in ofertas}
+    ultimos_cv = []
+    for v in cv_versions[:5]:
+        offer = ofertas_map.get(v.get("oferta_id"))
+        ultimos_cv.append({
+            "oferta_id": v.get("oferta_id"),
+            "oferta": _oferta_label(offer) if offer else f"Oferta {v.get('oferta_id')}",
+            "marca": v.get("marca") or "",
+            "metodo": v.get("metodo") or "",
+            "fecha": str(v.get("created_at") or "")[:16],
+            "compatibilidad": v.get("compatibilidad"),
+        })
+
+    return {
+        "experiencias": len(experiencias),
+        "proyectos": len(proyectos),
+        "educacion": len(db.get_all("educacion")),
+        "idiomas": len(db.get_all("idioma")),
+        "certificaciones": len(db.get_all("certificacion")),
+        "skills_perfil": len(db.get_all("skill")),
+        "skills_usadas_total": len(skill_counts),
+        "top_skills": top_skills,
+        "experiencia_card": exp_card,
+        "ofertas": total_ofertas,
+        "aplicadas": aplicadas,
+        "en_entrevista": estado_counts.get("Entrevista", 0),
+        "ofertas_analizadas": len(scores),
+        "compatibilidad_media": compatibilidad_media,
+        "pipeline": pipeline,
+        "cv_generados": len(cv_versions),
+        "previews": len(previews),
+        "ultimos_cv": ultimos_cv,
+        "preguntas_total": len(preguntas),
+        "preguntas_respondidas": sum(
+            1 for p in preguntas if str(p.get("respuesta") or "").strip()),
+        "marcadores_total": len(marcadores),
+        "marcadores_activos": sum(1 for m in marcadores if m.get("aceptado")),
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     ofertas = db.get_all("oferta", "fecha_captura DESC, id DESC")[:6]
-    return templates.TemplateResponse(request, "dashboard.html", ctx(request, ofertas=ofertas, active="inicio"))
+    return templates.TemplateResponse(request, "dashboard.html", ctx(
+        request, ofertas=ofertas, metricas=_dashboard_metrics(), active="inicio"))
 
 
 # ---------------------------------------------------------------- perfil ----
@@ -375,7 +564,7 @@ def _importar_reemplazar(data: dict[str, Any]) -> None:
 @app.get("/importar", response_class=HTMLResponse)
 def importar(request: Request, ok: str = "", error: str = ""):
     return templates.TemplateResponse(request, "importar.html", ctx(
-        request, active="perfil", resultado=None, pendientes=_pendientes(), ok=ok, error=error))
+        request, active="importar", resultado=None, pendientes=_pendientes(), ok=ok, error=error))
 
 
 @app.get("/importar/{import_id}", response_class=HTMLResponse)
@@ -388,7 +577,7 @@ def importar_ver(request: Request, import_id: str):
     except (ValueError, TypeError):
         return RedirectResponse("/importar?error=Vista+previa+da%C3%B1ada", status_code=303)
     return templates.TemplateResponse(request, "importar.html", ctx(
-        request, active="perfil", resultado=data, import_id=import_id,
+        request, active="importar", resultado=data, import_id=import_id,
         metodo=data.get("metodo", "reglas"), pendientes=_pendientes(),
         **_import_preview_extra()))
 
@@ -398,7 +587,7 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
     suffix = Path(archivo.filename or "").suffix.lower()
     if suffix not in {".txt", ".md", ".docx", ".pdf"}:
         return templates.TemplateResponse(request, "importar.html", ctx(
-            request, active="perfil", resultado=None, pendientes=_pendientes(),
+            request, active="importar", resultado=None, pendientes=_pendientes(),
             error="Formato no soportado. Usa .txt, .docx o .pdf."))
     dest = UPLOADS_DIR / f"{uuid.uuid4().hex}{suffix}"
     dest.write_bytes(await archivo.read())
@@ -406,7 +595,7 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
         texto = parsers.extract_text(dest)
     except Exception as exc:
         return templates.TemplateResponse(request, "importar.html", ctx(
-            request, active="perfil", resultado=None, pendientes=_pendientes(),
+            request, active="importar", resultado=None, pendientes=_pendientes(),
             error=f"No se pudo importar: {exc}"))
 
     motor = ai.resolve_provider()
@@ -422,7 +611,7 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
     import_id = uuid.uuid4().hex
     db.insert("importacion", {"id": import_id, "data": json.dumps(data, ensure_ascii=False)})
     return templates.TemplateResponse(request, "importar.html", ctx(
-        request, active="perfil", resultado=data, import_id=import_id,
+        request, active="importar", resultado=data, import_id=import_id,
         metodo=data.get("metodo", "reglas"), pendientes=_pendientes(),
         **_import_preview_extra()))
 
@@ -1341,40 +1530,23 @@ def marcador_aplicar(item_id: int, destino: str = Form("logro"), volver: str = F
         ok="Marcador general: se incluirá en «Competencias adicionales» del CV")
 
 
-# ----------------------------------------------------------------- config ----
+# ------------------------------------------------------------ modelos IA ----
 
-@app.get("/config", response_class=HTMLResponse)
-def config(request: Request, ok: str = "", error: str = ""):
-    cfg = ai.load_config()
-    return templates.TemplateResponse(request, "config.html", ctx(
-        request, active="config", config=cfg, custom=cfg.get("custom", []),
-        ok=ok, error=error))
+# Los ajustes de IA viven en un solo lugar: Modelos IA (/conectar).
+# Se conservan /config y /modelos-ia como redirecciones para enlaces antiguos.
+@app.get("/config")
+def config():
+    return RedirectResponse("/conectar", status_code=303)
 
 
 @app.post("/config/guardar")
-async def config_guardar(request: Request):
-    form = await request.form()
-    actual = ai.load_config()
-    cfg: dict[str, Any] = {
-        "provider": str(form.get("provider", "none")),
-        "openai": {
-            "api_key": str(form.get("openai_key", "")),
-            "model": str(form.get("openai_model", "gpt-4o-mini")),
-            "base_url": str(form.get("openai_base", "https://api.openai.com/v1")),
-        },
-        "anthropic": {
-            "api_key": str(form.get("anthropic_key", "")),
-            "model": str(form.get("anthropic_model", "claude-3-5-haiku-latest")),
-            "base_url": str(form.get("anthropic_base", "https://api.anthropic.com/v1")),
-        },
-        "ollama": {
-            "model": str(form.get("ollama_model", "llama3.1")),
-            "base_url": str(form.get("ollama_base", "http://localhost:11434")),
-        },
-        "custom": actual.get("custom", []),
-    }
-    ai.save_config(cfg)
-    return RedirectResponse("/config?ok=Configuraci%C3%B3n+guardada", status_code=303)
+async def config_guardar():
+    return RedirectResponse("/conectar", status_code=303)
+
+
+@app.get("/modelos-ia")
+def modelos_ia():
+    return RedirectResponse("/conectar", status_code=303)
 
 
 @app.post("/api/probar-ia")
@@ -1389,8 +1561,6 @@ async def api_modelos(request: Request):
         str(body.get("id", "")), str(body.get("base_url", "")), str(body.get("api_key", ""))
     ))
 
-
-# ------------------------------------------------------------- conectar ----
 
 @app.get("/conectar", response_class=HTMLResponse)
 def conectar(request: Request, ok: str = "", error: str = ""):
@@ -1412,6 +1582,21 @@ async def conectar_guardar(request: Request):
     })
     suffix = "ok" if ok else "error"
     return RedirectResponse("/conectar?" + suffix + "=" + quote(msg), status_code=303)
+
+
+@app.post("/conectar/reglas")
+def conectar_reglas():
+    ai.disable_ai()
+    return RedirectResponse(
+        "/conectar?ok=Modo+reglas+activado.+La+app+no+llamar%C3%A1+a+ning%C3%BAn+modelo",
+        status_code=303)
+
+
+@app.post("/conectar/{item_id}/activar")
+def conectar_activar(item_id: str):
+    if ai.activate_engine(item_id):
+        return RedirectResponse("/conectar?ok=Motor+activado", status_code=303)
+    return RedirectResponse("/conectar?error=Motor+no+encontrado", status_code=303)
 
 
 @app.post("/conectar/{item_id}/desconectar")

@@ -1,17 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Conectar IA · JobFinder{% endblock %}
+{% block title %}Modelos IA · JobFinder{% endblock %}
 {% set activos = motores|selectattr('configured')|list %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Conectar IA</h1><div class="sub">Elige el motor, se rellenan sus datos, lo activas y lo pruebas.</div></div>
-  <button class="btn" type="button" id="btn-probar">Probar conexión</button>
+  <div>
+    <h1>Modelos IA</h1>
+    <div class="sub">Elige el motor, completa sus datos, actívalo y pruébalo. Aquí se gestiona todo lo relacionado con IA.</div>
+  </div>
+  <div class="actions">
+    {% if ia.configured != 'none' %}
+    <form method="post" action="/conectar/reglas">
+      <button class="btn" type="submit" title="Desactiva la IA sin borrar la configuración">Usar modo reglas (sin IA)</button>
+    </form>
+    {% endif %}
+    <button class="btn" type="button" id="btn-probar">Probar conexión</button>
+  </div>
 </div>
 <div id="resultado-prueba"></div>
+
+<section class="card tight">
+  <p class="muted" style="margin:0">El motor activo se usa en todas las etapas: importar CV, ofertas, CV de prueba, CV final, entrevistas y marcadores. Si no hay motor activo o falla una llamada, la app trabaja con reglas locales. La configuración se guarda en <code>config.json</code> (excluido de Git).</p>
+</section>
 
 <section class="card">
   <form method="post" action="/conectar/guardar">
     <div class="card-head">
-      <h2>Datos del motor</h2>
+      <h2>Conectar o actualizar un motor</h2>
       <div class="actions">
         <button class="btn small" type="button" id="btn-abrir">Abrir página de clave ↗</button>
         <a class="btn small" id="link-docs" href="#" target="_blank" rel="noopener">Docs ↗</a>
@@ -41,12 +55,16 @@
     </div>
     <input type="hidden" name="motor_id" id="f-id">
     <label>API key <span class="hint" id="pista-key"></span><input type="password" name="motor_key" id="f-key" autocomplete="off"></label>
-    <div class="actions"><button class="btn primary" type="submit">Conectar y activar</button><a class="btn" href="/config">Ajustes avanzados</a></div>
+    <div class="actions"><button class="btn primary" type="submit">Conectar y activar</button></div>
   </form>
 </section>
 
 <section class="card">
-  <div class="card-head"><h2>Motores conectados</h2><span class="pill">{{ activos|length }}</span></div>
+  <div class="card-head">
+    <h2>Motores conectados</h2>
+    <span class="pill">{{ activos|length }}</span>
+  </div>
+  {% if ia.configured == 'none' %}<p class="muted">Modo reglas activo: la app no llama a ningún modelo.</p>{% endif %}
   {% if activos %}
   <div class="motor-list">
     {% for m in activos %}
@@ -56,9 +74,16 @@
         {% if m.active %}<span class="pill ok">activo</span>{% endif %}
         <div class="muted">{{ m.style }} · {{ m.model }}</div>
       </div>
-      <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Desconectar {{ m.name }}?')">
-        <button class="btn small danger" type="submit">Desconectar</button>
-      </form>
+      <div class="actions">
+        {% if not m.active %}
+        <form method="post" action="/conectar/{{ m.id }}/activar">
+          <button class="btn small primary" type="submit">Activar</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/conectar/{{ m.id }}/desconectar" onsubmit="return confirm('¿Desconectar {{ m.name }}?')">
+          <button class="btn small danger" type="submit">Desconectar</button>
+        </form>
+      </div>
     </div>
     {% endfor %}
   </div>

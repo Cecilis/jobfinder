@@ -1,20 +1,122 @@
 {% extends "base.html" %}
 {% block title %}Inicio · JobFinder{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>Tu carrera, ordenada y lista para postular</h1>
-  <p>Guarda tu experiencia, afínala y genera un CV que destaca lo relevante de cada oferta sin inventar nada.</p>
-  <div class="actions">
-    <a class="btn primary" href="/postulaciones/nueva">+ Nueva oferta</a>
-    <a class="btn" href="/perfil">Mi data</a>
-    <a class="btn" href="/importar">Importar CV</a>
+{% set m = metricas %}
+<div class="page-head">
+  <div>
+    <h1>Inicio</h1>
+    <div class="sub">Resumen de tu perfil, ofertas, CVs y preparación de entrevistas.</div>
   </div>
-</section>
+</div>
 
-<div class="grid">
-  <div class="card stat"><span class="num">{{ counts.experiencias }}</span><span class="label">experiencias guardadas</span></div>
-  <div class="card stat"><span class="num">{{ counts.ofertas }}</span><span class="label">ofertas registradas</span></div>
-  <div class="card stat"><span class="num" style="font-size:13px">{{ ia.active }}</span><span class="label">motor de IA</span></div>
+<div class="grid dashboard-grid">
+  <div class="card stat">
+    <span class="num">{{ m.experiencias }}</span>
+    <span class="label">experiencias laborales</span>
+    <span class="stat-sub">{{ m.proyectos }} proyecto(s) · {{ m.educacion }} estudio(s)</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{{ m.experiencia_card.valor }}{% if m.experiencia_card.unidad %} <small>{{ m.experiencia_card.unidad }}</small>{% endif %}</span>
+    <span class="label">experiencia acumulada</span>
+    <span class="stat-sub">{{ m.experiencia_card.detalle }}</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{{ m.ofertas }}</span>
+    <span class="label">ofertas registradas</span>
+    <span class="stat-sub">{{ m.aplicadas }} aplicada(s) · {{ m.en_entrevista }} en entrevista</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{{ m.cv_generados }}</span>
+    <span class="label">CVs generados</span>
+    <span class="stat-sub">{{ m.previews }} CV de prueba guardado(s)</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{% if m.compatibilidad_media is not none %}{{ m.compatibilidad_media }}<small>%</small>{% else %}—{% endif %}</span>
+    <span class="label">compatibilidad media</span>
+    <span class="stat-sub">{{ m.ofertas_analizadas }} oferta(s) analizada(s)</span>
+  </div>
+  <div class="card stat">
+    <span class="num">{{ m.skills_perfil }}</span>
+    <span class="label">habilidades en tu perfil</span>
+    <span class="stat-sub">{{ m.certificaciones }} certificación(es) · {{ m.idiomas }} idioma(s)</span>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Habilidades con más experiencia</h2>
+      <span class="pill">{{ m.skills_usadas_total }} usada(s) en cargos/proyectos</span>
+    </div>
+    {% if m.top_skills %}
+    <div class="skill-bars">
+      {% for s in m.top_skills %}
+      <div class="skill-row">
+        <div class="skill-top">
+          <span><strong>{{ s.nombre }}</strong>{% if loop.first %} <span class="pill ok">más usada</span>{% endif %}</span>
+          <span class="muted">{{ s.count }} {{ 'cargo/proyecto' if s.count == 1 else 'cargos/proyectos' }}</span>
+        </div>
+        <div class="skill-bar"><i style="width: {{ s.percent }}%"></i></div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="muted" style="margin:8px 0 0">Calculado con las habilidades asignadas a tus cargos y proyectos en <a href="/perfil?tab=experiencia">Data</a>.</p>
+    {% else %}
+    <p class="muted">Aún no has asignado habilidades a tus cargos o proyectos. <a href="/perfil?tab=experiencia">Añádelas en Data</a> para ver cuáles tienes más trabajadas.</p>
+    {% endif %}
+  </section>
+
+  <div class="dash-side">
+    <section class="card">
+      <div class="card-head">
+        <h2>Postulaciones por estado</h2>
+        <span class="pill">{{ m.ofertas }} total</span>
+      </div>
+      <div class="pipeline">
+        {% for p in m.pipeline %}
+        <div class="pipeline-row">
+          <span class="pipeline-label">{{ p.estado }}</span>
+          <div class="skill-bar"><i style="width: {{ p.percent }}%"></i></div>
+          <strong>{{ p.count }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="muted" style="margin:8px 0 0">Aplicadas: <strong>{{ m.aplicadas }}</strong> de {{ m.ofertas }} (todo lo que no está en estado «Nueva»).</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Entrevistas y marcadores</h2>
+        <a class="btn small" href="/entrevista">Abrir →</a>
+      </div>
+      <div class="mini-grid">
+        <div><strong>{{ m.preguntas_respondidas }}/{{ m.preguntas_total }}</strong><span class="muted">preguntas respondidas</span></div>
+        <div><strong>{{ m.marcadores_activos }}/{{ m.marcadores_total }}</strong><span class="muted">marcadores activos</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Últimos CV generados</h2>
+        <a class="btn small" href="/postulaciones">Ofertas →</a>
+      </div>
+      {% if m.ultimos_cv %}
+      <div class="motor-list">
+        {% for v in m.ultimos_cv %}
+        <div class="motor-item">
+          <div>
+            <strong>{{ v.oferta }}</strong>
+            <div class="muted">{{ v.marca }}{% if v.metodo %} · {{ v.metodo }}{% endif %}{% if v.fecha %} · {{ v.fecha }}{% endif %}{% if v.compatibilidad is not none %} · {{ v.compatibilidad }}%{% endif %}</div>
+          </div>
+          <a class="btn small" href="/postulaciones/{{ v.oferta_id }}/versiones">Ver</a>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">Todavía no has generado ningún CV final. Se guardan como versiones por oferta.</p>
+      {% endif %}
+    </section>
+  </div>
 </div>
 
 <div class="card-head"><h2>Últimas postulaciones</h2><a class="btn small" href="/postulaciones">Ver todas →</a></div>

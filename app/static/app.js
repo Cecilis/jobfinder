@@ -68,7 +68,7 @@ function growVisibleTextareas(root = document) {
   });
 })();
 
-// Pestañas de "Mi data": el estado vive en ?tab= para sobrevivir a recargas.
+// Pestañas de "Data": el estado vive en ?tab= para sobrevivir a recargas.
 (function tabs() {
   const botones = document.querySelectorAll('.tab');
   if (!botones.length) return;

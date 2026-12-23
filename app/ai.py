@@ -268,6 +268,25 @@ def disconnect_engine(item_id: str) -> None:
     save_config(cfg)
 
 
+def activate_engine(item_id: str) -> bool:
+    """Activa un motor ya configurado sin tocar sus datos."""
+    cfg = load_config()
+    if item_id in BUILTIN_DEFAULTS:
+        cfg.setdefault(item_id, {})
+    elif not any(str(x.get("id", "")) == item_id for x in cfg.get("custom", [])):
+        return False
+    cfg["provider"] = item_id
+    save_config(cfg)
+    return True
+
+
+def disable_ai() -> None:
+    """Vuelve al modo reglas sin borrar los motores configurados."""
+    cfg = load_config()
+    cfg["provider"] = "none"
+    save_config(cfg)
+
+
 def connect_options() -> list[dict[str, Any]]:
     """Opciones del formulario único de Conectar, con los valores actuales."""
     cfg = load_config()

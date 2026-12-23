@@ -4,18 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}JobFinder{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=5">
+  <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="/">Job<span>Finder</span></a>
   <nav class="nav">
     <a href="/" class="{{ 'active' if active == 'inicio' }}">Inicio</a>
-    <a href="/perfil" class="{{ 'active' if active == 'perfil' }}">Mi data</a>
+    <a href="/importar" class="{{ 'active' if active == 'importar' }}">Importar CV</a>
+    <a href="/perfil" class="{{ 'active' if active == 'perfil' }}">Data</a>
     <a href="/postulaciones" class="{{ 'active' if active == 'postulaciones' }}">Ofertas</a>
-    <a href="/entrevista" class="{{ 'active' if active == 'entrevista' }}">Entrevistas</a>
-    <a href="/conectar" class="{{ 'active' if active == 'conectar' }}">Conectar IA</a>
-    <a href="/config" class="{{ 'active' if active == 'config' }}">Ajustes</a>
+    <a href="/conectar" class="{{ 'active' if active == 'conectar' }}">Modelos IA</a>
   </nav>
   <a class="chip {{ 'on' if not ia.active.startswith('none') }}" href="/conectar" title="Motor de IA activo — cambiar">{{ ia.active }}</a>
 </header>
@@ -27,7 +26,7 @@
 </main>
 
 <footer class="footer">JobFinder · datos locales en <code>data/jobfinder.db</code> · <a href="/docs">API</a></footer>
-<script src="/static/app.js?v=5"></script>
+<script src="/static/app.js?v=6"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

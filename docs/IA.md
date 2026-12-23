@@ -1,6 +1,6 @@
 # Proveedores de IA
 
-La app tiene una capa desacoplada (`app/ai.py`). Puedes cambiar de proveedor sin tocar el resto del código, desde **Configuración** (`/config`) o editando `config.json`.
+La app tiene una capa desacoplada (`app/ai.py`). Puedes cambiar de proveedor sin tocar el resto del código desde **Modelos IA** (`/conectar`) o editando `config.json`.
 
 ## Modos disponibles
 
@@ -10,13 +10,13 @@ La app tiene una capa desacoplada (`app/ai.py`). Puedes cambiar de proveedor sin
 | `openai` | API key | Modelo por defecto `gpt-4o-mini`. |
 | `anthropic` | API key | Modelo por defecto `claude-3-5-haiku-latest`. |
 | `ollama` | Ollama en local | Gratis y privado. Modelo por defecto `llama3.1`. |
-| `<id personalizado>` | Motor agregado en Configuración | Cualquier API compatible; ver sección siguiente. |
+| `<id personalizado>` | Motor agregado en Modelos IA | Cualquier API compatible; ver sección siguiente. |
 
 `config.example.json` es la plantilla. `config.json` se crea al guardar desde la interfaz y está excluido de Git para no subir claves.
 
 ## Agregar otros motores de IA
 
-Todo se gestiona en un solo sitio: **Conectar IA** (`/conectar`). **Ajustes** solo guarda el proveedor activo y los campos de los motores integrados; no tiene formulario de altas.
+Todo se gestiona en un solo sitio: **Modelos IA** (`/conectar`). La antigua pantalla **Ajustes** se eliminó porque duplicaba la configuración de los motores integrados; `/config` redirige a Modelos IA. El modo reglas se activa desde el botón **Usar modo reglas (sin IA)** sin borrar las claves guardadas.
 
 Al conectar un motor personalizado se guarda en el array `custom` de `config.json`:
 
@@ -53,7 +53,7 @@ Ejemplos de URL base según el estilo:
 - **Anthropic-compatible**: `https://api.anthropic.com/v1` o un proxy que implemente `/messages`.
 - **Ollama-compatible**: `http://localhost:11434` o un servidor remoto que exponga `/api/chat`.
 
-En **Conectar IA**, elige el motor en el desplegable, pega la key y pulsa **«Conectar y activar»**. El botón **«Probar conexión»** verifica que responde en JSON. Para quitarlo, pulsa **«Desconectar»** en la lista de motores conectados; si era el activo, la app vuelve a `none`.
+En **Modelos IA**, elige el motor en el desplegable, pega la key y pulsa **«Conectar y activar»**. El botón **«Probar conexión»** verifica que responde en JSON. En la lista de motores conectados puedes **Activar** otro sin volver a escribir la key o **Desconectar**; si desconectas el activo, la app vuelve a `none`. El botón **«Usar modo reglas (sin IA)»** cambia a `none` sin borrar la configuración.
 
 Nota: los motores personalizados con estilo OpenAI no envían `response_format`, porque no todos lo soportan; la instrucción de devolver JSON va en el prompt.
 
@@ -114,9 +114,9 @@ Para hacerlo desde la interfaz en vez de a mano, los valores del formulario son 
 
 > `config.json` está excluido de Git. El repo solo contiene `config.example.json` como plantilla vacía, para no subir tu key.
 
-## Asistente «Conectar» y cómo desconectar
+## Modelos IA: conectar, activar y desconectar
 
-En **Conectar IA** (`/conectar`) hay **un solo formulario** para todos los motores:
+En **Modelos IA** (`/conectar`) hay **un solo formulario** para todos los motores:
 
 1. Elige el motor en el desplegable (OpenAI, Anthropic, Gemini, Ollama o cualquiera que hayas agregado). Los campos comunes —nombre, estilo de API, base URL y modelo— se rellenan automáticamente con los valores de ese motor.
 2. Pulsa **«Abrir página de clave ↗»**: se abre el sitio oficial donde se genera la API key. Si la key ya estaba guardada, déjala vacía para conservarla.
@@ -125,7 +125,7 @@ En **Conectar IA** (`/conectar`) hay **un solo formulario** para todos los motor
 
 La consulta usa el endpoint de modelos de cada proveedor: `/models` para OpenAI-compatible y Anthropic (con `Authorization: Bearer` o `x-api-key` según corresponda) y `/api/tags` para Ollama. No necesitas registrar ninguna app: basta la API key. Si el proveedor no permite listar modelos, el campo sigue aceptando el ID escrito a mano.
 
-Debajo, la sección **«Motores conectados»** es solo una lista: cada motor tiene su botón **«Desconectar»**. Para los integrados limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. No hay otros lugares para dar de alta o quitar motores: todo está en **Conectar IA**.
+Debajo, la sección **«Motores conectados»** es solo una lista: cada motor tiene su botón **«Activar»** (si no es el activo) y **«Desconectar»**. Para los integrados desconectar limpia la key y restaura los valores por defecto; para los personalizados elimina la entrada. Si el motor desconectado era el activo, la app vuelve a `none`. No hay otros lugares para dar de alta o quitar motores: todo está en **Modelos IA**.
 
 Este flujo **no es OAuth**: un `connect` como el de OpenCode requiere registrar una aplicación OAuth (client ID/secret) en cada proveedor. Lo que se implementa aquí es el flujo de API key, que es lo que estas APIs permiten sin registro previo. Los motores que añadas tú aparecen también en la lista y se pueden desconectar desde la misma página.
 

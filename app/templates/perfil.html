@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Mi data · JobFinder{% endblock %}
+{% block title %}Data · JobFinder{% endblock %}
 {% set t = tab or 'personal' %}
 
 {% macro simple_item(item, table, fields, t, wide=[]) %}
@@ -25,12 +25,12 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Mi data</h1>
+    <h1>Data</h1>
     <div class="sub">Fuente de verdad de tus CVs. Afinar aquí mejora cada postulación.</div>
   </div>
   <div class="actions">
+    <a class="btn" href="/entrevista">Indagación y entrevistas</a>
     <a class="btn" href="/entrevista?general=1">Compartir algo más</a>
-    <a class="btn" href="/importar">Importar CV</a>
   </div>
 </div>
 
