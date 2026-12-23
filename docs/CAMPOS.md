@@ -77,16 +77,29 @@ Una fila por cada CV generado, **por oferta** (historial de versiones).
 | `datos` | JSON con la estructura generada; permite regenerar archivos sin IA. |
 | `created_at` | Fecha de la versión. |
 
+## `oferta_preview`
+
+Cada **CV de prueba (preview)** guardado asociado a una oferta.
+
+| Campo | Descripción |
+|---|---|
+| `oferta_id` | Oferta a la que pertenece el preview. |
+| `idioma`, `metodo`, `compatibilidad` | Idioma, `IA`/`reglas` y score usado. |
+| `datos` | JSON con el CV generado para el preview; permite descargarlo sin IA. |
+| `recomendaciones` | JSON con resumen sugerido, palabras clave, habilidades/experiencias/logros priorizados, proyectos, consejos y faltantes. |
+| `created_at` | Fecha de creación. |
+
 ## `entrevista` y `marcador`
 
 | Tabla / campo | Descripción |
 |---|---|
-| `entrevista.oferta_id` | Oferta asociada a la pregunta (0 = general). |
+| `entrevista.oferta_id` | Oferta asociada a la pregunta (vacío y sin experiencia/proyecto = general). |
 | `entrevista.experiencia_id` | Experiencia indagada (al crear una experiencia o pulsar «Indagar»). |
 | `entrevista.proyecto_id` | Proyecto personal indagado (al crear un proyecto o pulsar «Indagar»). |
 | `entrevista.pregunta` / `respuesta` | Pregunta generada y respuesta libre del candidato. |
 | `marcador.texto` | Dato concreto extraído, copiado literalmente de una respuesta. |
 | `marcador.tipo` | `logro` o `skill`. |
+| `marcador.oferta_id` | Oferta a la que pertenece (opcional). |
 | `marcador.cargo_id` | Experiencia a la que se asocia en el CV (opcional). |
 | `marcador.proyecto_id` | Proyecto personal al que se asocia en el CV (opcional). |
 | `marcador.evidencia` | Frase literal de la respuesta de la que sale. |

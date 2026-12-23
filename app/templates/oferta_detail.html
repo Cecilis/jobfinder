@@ -9,7 +9,10 @@
   <div class="actions">
     <a class="btn" href="/postulaciones/{{ oferta.id }}/editar">Editar</a>
     <a class="btn" href="/postulaciones/{{ oferta.id }}/versiones">Versiones del CV</a>
-    <a class="btn" href="/entrevista?oferta_id={{ oferta.id }}">Descubrir marcadores</a>
+    <a class="btn" href="/entrevista?oferta_id={{ oferta.id }}">Preparar entrevista</a>
+    <form method="post" action="/postulaciones/{{ oferta.id }}/preview">
+      <button class="btn" type="submit">Generar CV de prueba</button>
+    </form>
     <form method="post" action="/postulaciones/{{ oferta.id }}/analizar">
       <button class="btn primary" type="submit">Analizar y generar CV</button>
     </form>
@@ -39,10 +42,16 @@
       {% if oferta.compatibilidad is not none %}
         <div class="big-score">{{ oferta.compatibilidad }}<small>%</small></div>
         <div class="score-bar" style="width:100%;margin:8px 0"><i style="width:{{ oferta.compatibilidad }}%"></i></div>
-      {% else %}<p class="muted">Sin analizar. Pulsa «Analizar y generar CV».</p>{% endif %}
+      {% else %}<p class="muted">Sin analizar. Pulsa «Generar CV de prueba» o «Analizar y generar CV».</p>{% endif %}
       {% if analisis.coincidencias %}<h3>Coincidencias</h3><div class="tags">{% for x in analisis.coincidencias %}<span class="tag ok">{{ x }}</span>{% endfor %}</div>{% endif %}
       {% if analisis.faltantes %}<h3>Falta en tu perfil</h3><div class="tags">{% for x in analisis.faltantes %}<span class="tag warn">{{ x }}</span>{% endfor %}</div>{% endif %}
       {% if analisis.consejos %}<h3>Consejos</h3><ul>{% for c in analisis.consejos %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Soporte para entrevista</h2><span class="pill">{{ respondidas_oferta }}/{{ preguntas_oferta }}</span></div>
+      <p class="muted">{{ preguntas_oferta }} pregunta(s) guardada(s) · {{ respondidas_oferta }} respondida(s) · {{ marcadores_oferta }} marcador(es) de esta oferta.</p>
+      <a class="btn" href="/entrevista?oferta_id={{ oferta.id }}">Preparar entrevista</a>
     </section>
 
     <section class="card">
@@ -55,10 +64,69 @@
           <a class="btn small" href="/postulaciones/{{ oferta.id }}/cv/md" download>.md</a>
         </div>
         <details class="cv-preview"><summary>Ver contenido</summary><pre class="cv-text">{{ cv_texto }}</pre></details>
-      {% else %}<p class="muted">Todavía no hay CV para esta oferta.</p>{% endif %}
+      {% else %}<p class="muted">Todavía no hay CV final para esta oferta.</p>{% endif %}
     </section>
   </div>
 </div>
+
+<section class="card" id="preview">
+  <div class="card-head">
+    <h2>CV de prueba (preview)</h2>
+    {% if preview %}<span class="pill">{{ preview.metodo }} · {{ preview.created_at }}</span>{% endif %}
+  </div>
+  {% if preview %}
+    {% set rec = preview.recomendaciones or {} %}
+    <p class="muted">Recomendación guardada con esta oferta: indica qué información conviene destacar y cómo se mostraría. No reemplaza tu CV final hasta que pulses «Analizar y generar CV».</p>
+    <div class="preview-grid">
+      <div>
+        <h3>Resumen recomendado</h3>
+        <p class="pre">{{ rec.resumen_sugerido or '—' }}</p>
+        <h3>Palabras clave de la oferta</h3>
+        <div class="tags">{% for k in rec.palabras_clave or [] %}<span class="tag">{{ k }}</span>{% else %}<span class="muted">—</span>{% endfor %}</div>
+        <h3>Habilidades priorizadas</h3>
+        <div class="tags">{% for s in rec.skills or [] %}<span class="tag {{ 'ok' if s.destacada else '' }}">{{ s.nombre }}</span>{% else %}<span class="muted">—</span>{% endfor %}</div>
+        <h3>Proyectos incluidos</h3>
+        {% if rec.proyectos %}
+        <div class="tags">{% for p in rec.proyectos %}<span class="tag {{ 'ok' if p.destacado else '' }}">{{ p.nombre }}{% if p.destacado %} · destacado{% endif %}</span>{% endfor %}</div>
+        {% else %}<p class="muted">Ninguno para esta oferta.</p>{% endif %}
+        {% if rec.faltantes %}
+        <h3>Falta en tu perfil</h3>
+        <div class="tags">{% for x in rec.faltantes %}<span class="tag warn">{{ x }}</span>{% endfor %}</div>
+        {% endif %}
+      </div>
+      <div>
+        <h3>Experiencias y logros priorizados</h3>
+        {% for e in rec.experiencias or [] %}
+        <div class="preview-exp">
+          <strong>{{ e.titulo or 'Sin cargo' }}{% if e.empresa %} · {{ e.empresa }}{% endif %}</strong>
+          {% if e.logros %}
+          <ul>
+            {% for l in e.logros %}
+            <li class="{{ 'hl' if l.destacado else '' }}">{{ l.texto }}{% if l.destacado %} <span class="pill ok">destacado</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% else %}<div class="muted">Sin logros cargados.</div>{% endif %}
+        </div>
+        {% else %}<p class="muted">Sin experiencias cargadas.</p>{% endfor %}
+      </div>
+    </div>
+    {% if rec.consejos %}
+    <h3>Recomendaciones</h3>
+    <ul>{% for c in rec.consejos %}<li>{{ c }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="actions" style="margin:10px 0">
+      <a class="btn small" href="/postulaciones/{{ oferta.id }}/preview/{{ preview.id }}/cv/txt" download>Descargar .txt</a>
+      <a class="btn small" href="/postulaciones/{{ oferta.id }}/preview/{{ preview.id }}/cv/docx" download>.docx</a>
+      <a class="btn small" href="/postulaciones/{{ oferta.id }}/preview/{{ preview.id }}/cv/html" target="_blank">Abrir .html</a>
+    </div>
+    <details class="cv-preview"><summary>Ver CV de prueba completo</summary><pre class="cv-text">{{ preview_texto }}</pre></details>
+  {% else %}
+    <p class="muted">Genera un CV de prueba para ver qué experiencias, logros y habilidades conviene destacar para esta oferta y cómo se mostrarían. Se guarda asociado a la oferta.</p>
+    <form method="post" action="/postulaciones/{{ oferta.id }}/preview">
+      <button class="btn primary" type="submit">Generar CV de prueba</button>
+    </form>
+  {% endif %}
+</section>
 
 <form method="post" action="/postulaciones/{{ oferta.id }}/eliminar" onsubmit="return confirm('¿Eliminar esta oferta y su CV?')">
   <button class="btn small danger" type="submit">Eliminar oferta</button>

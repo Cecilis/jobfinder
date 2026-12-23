@@ -1,41 +1,137 @@
 {% extends "base.html" %}
-{% block title %}Descubrir marcadores · JobFinder{% endblock %}
+{% block title %}Indagación y entrevistas · JobFinder{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Descubrir marcadores</h1>
-    <div class="sub">Preguntas para sacar a la luz experiencia que tu CV no muestra. Respondes con tus palabras; solo se guarda lo que escribas.</div>
+    <h1>Indagación y entrevistas</h1>
+    <div class="sub">Saca a la luz funciones, herramientas, tecnologías y logros por experiencia; prepara entrevistas por oferta sin inventar nada.</div>
   </div>
-  <a class="btn" href="/perfil">← Mi data</a>
+  <div class="actions">
+    <a class="btn" href="/entrevista?general=1">Compartir algo más</a>
+    <a class="btn" href="/perfil">← Mi data</a>
+  </div>
 </div>
+
+{% if not experiencia and not proyecto and not general and not oferta %}
+<section class="card">
+  <div class="card-head">
+    <h2>Indagar mi experiencia</h2>
+    <span class="pill">{{ experiencias|length }} cargos · {{ proyectos|length }} proyectos</span>
+  </div>
+  <p class="muted">Elige una experiencia laboral o un proyecto personal para indagar en profundidad qué funciones hacías, qué herramientas y tecnologías usaste, qué procedimientos seguiste y qué logros puedes destacar. Las respuestas y marcadores quedan asociados a ese elemento.</p>
+  {% if experiencias or proyectos %}
+  <div class="motor-list">
+    {% for e in experiencias %}
+    {% set st = stats['experiencia'][e.id] %}
+    <div class="motor-item">
+      <div>
+        <strong>{{ e.cargo or 'Sin cargo' }}{% if e.empresa %} · {{ e.empresa }}{% endif %}</strong>
+        <div class="muted">{{ st.respondidas }}/{{ st.preguntas }} respondidas · {{ st.marcadores }} marcador(es){% if e.fecha_inicio %} · {{ e.fecha_inicio }}{% endif %}</div>
+      </div>
+      <div class="actions">
+        <a class="btn small primary" href="/entrevista?experiencia_id={{ e.id }}">Indagar</a>
+        <a class="btn small" href="/perfil?tab=experiencia">Editar logros</a>
+      </div>
+    </div>
+    {% endfor %}
+    {% for p in proyectos %}
+    {% set st = stats['proyecto'][p.id] %}
+    <div class="motor-item">
+      <div>
+        <strong>{{ p.nombre or 'Sin nombre' }} <span class="pill">Proyecto</span></strong>
+        <div class="muted">{{ st.respondidas }}/{{ st.preguntas }} respondidas · {{ st.marcadores }} marcador(es)</div>
+      </div>
+      <div class="actions">
+        <a class="btn small primary" href="/entrevista?proyecto_id={{ p.id }}">Indagar</a>
+        <a class="btn small" href="/perfil?tab=proyectos">Editar logros</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty">Aún no hay experiencias ni proyectos. <a href="/perfil">Agrégalos en Mi data</a> para empezar a indagar.</div>
+  {% endif %}
+  {% set stg = stats['general'][''] %}
+  <div class="focus-extra">
+    <div>
+      <strong>General · algo más que quieras compartir</strong>
+      <div class="muted">{{ stg.respondidas }}/{{ stg.preguntas }} respondidas · {{ stg.marcadores }} marcador(es). Cursos, voluntariado, herramientas o logros que no estén en el CV.</div>
+    </div>
+    <a class="btn small primary" href="/entrevista?general=1">Compartir algo más</a>
+  </div>
+</section>
 
 <section class="card">
   <div class="card-head">
-    <h2>{% if experiencia %}Indagar experiencia{% elif proyecto %}Indagar proyecto personal{% else %}Nueva entrevista{% endif %}</h2>
-    {% if experiencia or proyecto %}<a class="btn small" href="/entrevista">Ver todas las preguntas</a>{% endif %}
+    <h2>Soporte para entrevistas por oferta</h2>
+    <span class="pill">{{ ofertas_opt|length }} oferta(s)</span>
   </div>
-  {% if experiencia or proyecto %}
-  <p class="muted">Foco: <strong>{{ foco_nombre }}</strong>. Las respuestas y marcadores quedarán vinculados a este {% if experiencia %}cargo{% else %}proyecto{% endif %}.</p>
+  <p class="muted">Prepara la entrevista de una oferta con preguntas sobre sus requisitos. Los marcadores de la oferta te sirven como puntos a mencionar. Si una pregunta se parece a otra que ya respondiste, verás tu respuesta anterior como referencia.</p>
+  {% if ofertas_opt %}
+  <form method="get" action="/entrevista" class="actions">
+    <label class="inline-field">Elegir oferta (empresa - fecha - cargo)
+      <select name="oferta_id" onchange="this.form.submit()">
+        <option value="">— Elegir una oferta —</option>
+        {% for o in ofertas_opt %}<option value="{{ o.id }}">{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn" type="submit">Ver</button></noscript>
+  </form>
+  <div class="motor-list" style="margin-top:10px">
+    {% for o in ofertas_opt %}
+    {% set st = stats['oferta'][o.id] %}
+    <div class="motor-item">
+      <div>
+        <strong>{{ o.label }}</strong>
+        <div class="muted">{{ st.respondidas }}/{{ st.preguntas }} respuestas · {{ st.marcadores }} marcador(es)</div>
+      </div>
+      <div class="actions">
+        <a class="btn small primary" href="/entrevista?oferta_id={{ o.id }}">Preparar entrevista</a>
+        <a class="btn small" href="/postulaciones/{{ o.id }}">Ver oferta</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty">Aún no hay ofertas. <a href="/postulaciones/nueva">Agrega una</a> para preparar su entrevista.</div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if experiencia or proyecto or general or oferta %}
+<section class="card">
+  <div class="card-head">
+    <h2>{% if experiencia %}Indagar experiencia{% elif proyecto %}Indagar proyecto personal{% elif general %}Algo más que quieras compartir{% else %}Preparar entrevista para oferta{% endif %}</h2>
+    <a class="btn small" href="/entrevista">← Todos los focos</a>
+  </div>
+  {% if experiencia or proyecto or general %}
+  <p class="muted">Foco: <strong>{{ foco_nombre }}</strong>. Las respuestas y marcadores quedarán vinculados a este {% if experiencia %}cargo{% elif proyecto %}proyecto{% else %}apartado general{% endif %}.</p>
+  {% elif oferta %}
+  <p class="muted">Oferta: <strong>{{ oferta_label }}</strong>. Genera preguntas para preparar la entrevista y usa tus marcadores como puntos a mencionar.</p>
   {% endif %}
   <form method="post" action="/entrevista/generar" class="actions">
-    {% if experiencia %}
-      <input type="hidden" name="experiencia_id" value="{{ experiencia.id }}">
-      <input type="hidden" name="oferta_id" value="0">
-    {% elif proyecto %}
-      <input type="hidden" name="proyecto_id" value="{{ proyecto.id }}">
-      <input type="hidden" name="oferta_id" value="0">
-    {% else %}
-      <label class="inline-field">Oferta (opcional)
-        <select name="oferta_id">
-          <option value="0">Sin oferta concreta</option>
-          {% for o in ofertas %}<option value="{{ o.id }}" {{ 'selected' if oferta and oferta.id == o.id }}>{{ o.titulo or 'Oferta ' ~ o.id }}</option>{% endfor %}
-        </select>
-      </label>
-      <input type="hidden" name="experiencia_id" value="0">
-      <input type="hidden" name="proyecto_id" value="0">
-    {% endif %}
-    <button class="btn primary" type="submit">{% if experiencia %}Generar preguntas para este cargo{% elif proyecto %}Generar preguntas para este proyecto{% else %}Generar preguntas{% endif %}</button>
+    <input type="hidden" name="experiencia_id" value="{{ experiencia.id if experiencia else 0 }}">
+    <input type="hidden" name="proyecto_id" value="{{ proyecto.id if proyecto else 0 }}">
+    <input type="hidden" name="oferta_id" value="{{ oferta.id if oferta else 0 }}">
+    {% if general %}<input type="hidden" name="general" value="1">{% endif %}
+    <button class="btn primary" type="submit">{% if experiencia %}Generar preguntas para este cargo{% elif proyecto %}Generar preguntas para este proyecto{% elif general %}Generar preguntas generales{% else %}Generar preguntas para esta oferta{% endif %}</button>
   </form>
+
+  {% if general %}
+  <div class="share-box">
+    <h3>Agregar algo extra</h3>
+    <form method="post" action="/entrevista/compartir">
+      <input type="hidden" name="general" value="1">
+      <label>Cuéntalo con tus palabras <span class="hint">cursos, voluntariado, herramientas, logros o cualquier cosa que quieras compartir</span>
+        <textarea name="texto" rows="4" placeholder="Escribe aquí lo que quieras destacar. Solo se guardará lo que escribas."></textarea>
+      </label>
+      <div class="actions">
+        <button class="btn" type="submit">Guardar</button>
+        <button class="btn primary" type="submit" name="extraer" value="1">Guardar y extraer marcadores</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
 </section>
 
 {% if preguntas %}
@@ -48,44 +144,91 @@
     <input type="hidden" name="oferta_id" value="{{ oferta.id if oferta else 0 }}">
     <input type="hidden" name="experiencia_id" value="{{ experiencia.id if experiencia else 0 }}">
     <input type="hidden" name="proyecto_id" value="{{ proyecto.id if proyecto else 0 }}">
+    <input type="hidden" name="general" value="{{ 1 if general else 0 }}">
     {% for p in preguntas %}
-    <label>
-      <strong>{{ loop.index }}. {{ p.pregunta }}</strong>
-      <textarea name="respuesta_{{ p.id }}" rows="3" placeholder="Responde con tus palabras: qué hiciste, con qué y qué resultado. Largo o corto, como prefieras.">{{ p.respuesta or '' }}</textarea>
-    </label>
+    {% set sims = similares_map.get(p.id) or [] %}
+    <div class="question-block">
+      <label>
+        <strong>{{ loop.index }}. {{ p.pregunta }}</strong>
+        <textarea name="respuesta_{{ p.id }}" id="respuesta_{{ p.id }}" rows="3" placeholder="Responde con tus palabras: qué hiciste, con qué, cómo y qué resultado. Largo o corto, como prefieras.">{{ p.respuesta or '' }}</textarea>
+      </label>
+      {% for s in sims %}
+      <div class="similar-answer">
+        <div class="similar-head">
+          <span class="pill ok">Respuesta anterior similar · {{ s.origen }}</span>
+          <span class="muted">{{ s.percent }}% de similitud</span>
+        </div>
+        <div class="muted">Pregunta anterior: «{{ s.pregunta }}»</div>
+        <p class="pre">{{ s.respuesta }}</p>
+        <button class="btn small" type="button" data-usar-respuesta="respuesta_{{ p.id }}">Usar esta respuesta</button>
+        <script type="application/json" class="similar-answer-data">{{ s.respuesta|tojson }}</script>
+      </div>
+      {% endfor %}
+    </div>
     {% endfor %}
     <div class="actions">
       <button class="btn primary" type="submit">Guardar respuestas</button>
       <button class="btn" type="submit" formaction="/entrevista/extraer" formmethod="post">Extraer marcadores</button>
     </div>
   </form>
-  <p class="muted">«Extraer marcadores» guarda también lo que hayas escrito en las respuestas.</p>
+  <p class="muted">«Extraer marcadores» guarda también lo que hayas escrito en las respuestas. Las respuestas ya guardadas no se borran al regenerar preguntas.</p>
 </section>
 {% else %}
 <section class="card empty">
-  {% if experiencia or proyecto %}Aún no hay preguntas para este {% if experiencia %}cargo{% else %}proyecto{% endif %}. Pulsa «Generar preguntas» para indagar.{% else %}Genera preguntas para empezar a descubrir experiencia que no está en tu CV.{% endif %}
+  {% if experiencia or proyecto or general or oferta %}Aún no hay preguntas para este foco. Pulsa «Generar preguntas» para indagar.{% else %}Elige un foco para empezar.{% endif %}
 </section>
 {% endif %}
+{% endif %}
 
+{% if experiencia or proyecto or general or oferta or marcadores %}
 <section class="card">
-  <div class="card-head"><h2>Marcadores detectados</h2><span class="pill">{{ marcadores|length }}</span></div>
-  <p class="muted">Cada marcador cita literalmente tu respuesta. Los aceptados se usan en el CV. Si el texto no aparece en lo que escribiste, se descarta.</p>
+  <div class="card-head">
+    <h2>Marcadores{% if foco_nombre %} · {{ foco_nombre }}{% endif %}</h2>
+    <span class="pill">{{ marcadores|length }}</span>
+  </div>
+  <p class="muted">Cada marcador cita literalmente tu respuesta. Los aceptados se usan en el CV. «Añadir a logros» o «Añadir a habilidades» lo incorpora a la experiencia o proyecto para que quede guardado y lo puedas ajustar en Mi data.</p>
   {% if marcadores %}
   <div class="motor-list">
     {% for m in marcadores %}
     <div class="motor-item">
       <div>
         <strong>{{ m.texto }}</strong> <span class="pill {{ 'ok' if m.aceptado else '' }}">{{ 'activo' if m.aceptado else 'descartado' }}</span>
-        {% if m.proyecto_id %}<span class="pill">Proyecto: {{ proys_map.get(m.proyecto_id, '#' ~ m.proyecto_id) }}</span>{% elif m.cargo_id %}<span class="pill">Cargo: {{ exps_map.get(m.cargo_id, '#' ~ m.cargo_id) }}</span>{% endif %}
-        <div class="muted">{{ m.tipo }} · evidencia: «{{ m.evidencia }}»</div>
+        {% if m.proyecto_id %}<span class="pill">Proyecto: {{ proys_map.get(m.proyecto_id, '#' ~ m.proyecto_id) }}</span>{% elif m.cargo_id %}<span class="pill">Cargo: {{ exps_map.get(m.cargo_id, '#' ~ m.cargo_id) }}</span>{% elif m.oferta_id %}<span class="pill">Oferta</span>{% else %}<span class="pill">General</span>{% endif %}
+        <span class="pill">{{ m.tipo }}</span>
+        <div class="muted">evidencia: «{{ m.evidencia }}»</div>
       </div>
       <div class="actions">
-        <form method="post" action="/marcador/{{ m.id }}/aceptar"><button class="btn small" type="submit">{{ 'Descartar' if m.aceptado else 'Aceptar' }}</button></form>
-        <form method="post" action="/marcador/{{ m.id }}/eliminar"><button class="btn small danger" type="submit">×</button></form>
+        {% if m.cargo_id or m.proyecto_id %}
+        <form method="post" action="/marcador/{{ m.id }}/aplicar">
+          <input type="hidden" name="destino" value="logro">
+          <input type="hidden" name="volver" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+          <button class="btn small" type="submit" title="Agregar este texto a los logros del cargo/proyecto">Añadir a logros</button>
+        </form>
+        <form method="post" action="/marcador/{{ m.id }}/aplicar">
+          <input type="hidden" name="destino" value="skill">
+          <input type="hidden" name="volver" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+          <button class="btn small" type="submit" title="Agregar este texto a las habilidades del cargo/proyecto">Añadir a habilidades</button>
+        </form>
+        {% elif m.tipo == 'skill' %}
+        <form method="post" action="/marcador/{{ m.id }}/aplicar">
+          <input type="hidden" name="destino" value="skill">
+          <input type="hidden" name="volver" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+          <button class="btn small" type="submit" title="Agregar a tus habilidades del perfil">Añadir a habilidades</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/marcador/{{ m.id }}/aceptar">
+          <input type="hidden" name="volver" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+          <button class="btn small" type="submit">{{ 'Descartar' if m.aceptado else 'Aceptar' }}</button>
+        </form>
+        <form method="post" action="/marcador/{{ m.id }}/eliminar" onsubmit="return confirm('¿Eliminar este marcador?')">
+          <input type="hidden" name="volver" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+          <button class="btn small danger" type="submit">×</button>
+        </form>
       </div>
     </div>
     {% endfor %}
   </div>
   {% else %}<p class="muted">Todavía no hay marcadores. Responde las preguntas y pulsa «Extraer marcadores».</p>{% endif %}
 </section>
+{% endif %}
 {% endblock %}

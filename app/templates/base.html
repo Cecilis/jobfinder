@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}JobFinder{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -13,7 +13,7 @@
     <a href="/" class="{{ 'active' if active == 'inicio' }}">Inicio</a>
     <a href="/perfil" class="{{ 'active' if active == 'perfil' }}">Mi data</a>
     <a href="/postulaciones" class="{{ 'active' if active == 'postulaciones' }}">Ofertas</a>
-    <a href="/entrevista" class="{{ 'active' if active == 'entrevista' }}">Marcadores</a>
+    <a href="/entrevista" class="{{ 'active' if active == 'entrevista' }}">Entrevistas</a>
     <a href="/conectar" class="{{ 'active' if active == 'conectar' }}">Conectar IA</a>
     <a href="/config" class="{{ 'active' if active == 'config' }}">Ajustes</a>
   </nav>
@@ -27,7 +27,7 @@
 </main>
 
 <footer class="footer">JobFinder · datos locales en <code>data/jobfinder.db</code> · <a href="/docs">API</a></footer>
-<script src="/static/app.js?v=4"></script>
+<script src="/static/app.js?v=5"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from contextlib import asynccontextmanager
 from urllib.parse import quote, urlencode
@@ -60,6 +61,32 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 def lines(value: str | None) -> list[str]:
     return [x.strip() for x in (value or "").splitlines() if x.strip()]
+
+
+def _oferta_label(oferta: dict[str, Any]) -> str:
+    """Texto del combo de ofertas: empresa - fecha - cargo."""
+    empresa = str(oferta.get("empresa") or "").strip()
+    fecha = str(oferta.get("fecha_publicacion") or "").strip()
+    if not fecha:
+        fecha = str(oferta.get("fecha_captura") or "")[:10]
+    cargo = str(oferta.get("titulo") or "").strip()
+    return " - ".join(x for x in (empresa, fecha, cargo) if x) or f"Oferta {oferta.get('id', '')}"
+
+
+def _ofertas_opciones() -> list[dict[str, Any]]:
+    ofertas = db.get_all("oferta", "fecha_captura DESC, id DESC")
+    return [{"id": o["id"], "label": _oferta_label(o)} for o in ofertas]
+
+
+def _append_unique(items: list[Any], value: Any) -> bool:
+    text = str(value or "").strip()
+    if not text:
+        return False
+    existing = {str(x).strip().casefold() for x in items}
+    if text.casefold() in existing:
+        return False
+    items.append(text)
+    return True
 
 
 def ctx(request: Request, **extra: Any) -> dict[str, Any]:
@@ -432,7 +459,8 @@ def importar_descartar(import_id: str):
 def postulaciones(request: Request, ok: str = ""):
     ofertas = db.get_all("oferta", "fecha_captura DESC, id DESC")
     return templates.TemplateResponse(request, "postulaciones.html", ctx(
-        request, active="postulaciones", ofertas=ofertas, ok=ok))
+        request, active="postulaciones", ofertas=ofertas,
+        ofertas_opt=_ofertas_opciones(), ok=ok))
 
 
 @app.get("/postulaciones/nueva", response_class=HTMLResponse)
@@ -483,6 +511,178 @@ async def oferta_guardar(request: Request):
     return RedirectResponse(f"/postulaciones/{dest}?ok=Oferta+guardada", status_code=303)
 
 
+def _preview_recomendaciones(
+    generated: dict[str, Any], analisis: dict[str, Any], profile: dict[str, Any],
+    oferta: dict[str, Any], lang: str, con_ia: bool,
+) -> dict[str, Any]:
+    """Resumen legible de cómo el generador mostrará la información para la oferta."""
+    keywords = set(generated.get("keywords") or [])
+    experiencias = []
+    for e in generated.get("experiencia", []):
+        logros = [{
+            "texto": b,
+            "destacado": cvlib._relevance(b, keywords) > 0,
+        } for b in e.get("logros", [])]
+        experiencias.append({
+            "titulo": e.get("titulo", ""),
+            "empresa": e.get("empresa", ""),
+            "logros": logros,
+            "relevantes": sum(1 for x in logros if x["destacado"]),
+        })
+    skills = [{
+        "nombre": s,
+        "destacada": cvlib._relevance(s, keywords) > 0,
+    } for s in generated.get("skills", [])]
+    proyectos = [{
+        "nombre": p.get("nombre", ""),
+        "destacado": bool(p.get("destacado")),
+        "logros": len(p.get("logros", []) or []),
+    } for p in generated.get("proyectos", [])]
+    resumen = analisis.get("resumen_sugerido") or profile.get("resumen", "")
+    return {
+        "idioma": lang,
+        "metodo": "IA" if con_ia else "reglas",
+        "resumen_sugerido": resumen,
+        "palabras_clave": sorted(keywords)[:30],
+        "experiencias": experiencias,
+        "skills": skills,
+        "proyectos": proyectos,
+        "consejos": list(analisis.get("consejos") or []),
+        "faltantes": list(analisis.get("faltantes") or []),
+        "coincidencias": list(analisis.get("coincidencias") or []),
+        "oferta_label": _oferta_label(oferta),
+    }
+
+
+def _generar_cv_oferta(
+    item_id: int, escribir_archivos: bool = True, crear_version: bool = True,
+) -> dict[str, Any] | None:
+    oferta = db.get_one("oferta", item_id)
+    if not oferta:
+        return None
+    perfil = db.get_profile()
+    exps = [dict(e) for e in db.get_all("experiencia")]
+    proys = [dict(p) for p in db.get_all("proyecto")]
+    skills = [dict(s) for s in db.get_all("skill")]
+
+    lang = oferta.get("cv_idioma") or ai.detect_language(
+        " ".join([oferta.get("titulo", ""), oferta.get("detalle", "")]))
+    motor = ai.resolve_provider()
+    con_ia = bool(motor and motor["id"] != "none")
+
+    # Los marcadores aceptados (globales o de esta oferta) entran como datos literales.
+    marcadores = [
+        m for m in db.get_all("marcador", "id DESC")
+        if m.get("aceptado") and (not m.get("oferta_id") or m["oferta_id"] == item_id)
+    ]
+
+    def add_skill(nombre: str) -> None:
+        if not any(
+            str(s.get("nombre", "")).strip().casefold() == nombre.strip().casefold()
+            for s in skills
+        ):
+            skills.append({"nombre": nombre, "categoria": "Marcador", "nivel": ""})
+
+    extra_titles = {
+        "es": "Competencias adicionales", "en": "Additional Highlights",
+        "pt": "Competências adicionais", "fr": "Compétences complémentaires",
+        "de": "Zusätzliche Kompetenzen",
+    }
+    extra_exp: dict[str, Any] | None = None
+
+    for m in marcadores:
+        texto = str(m.get("texto", "")).strip()
+        if not texto:
+            continue
+        proy = next((p for p in proys if p["id"] == m.get("proyecto_id")), None)
+        if proy is not None:
+            proy.setdefault("logros", [])
+            proy.setdefault("skills", [])
+            if m.get("tipo") == "skill":
+                _append_unique(proy["skills"], texto)
+                add_skill(texto)
+            else:
+                _append_unique(proy["logros"], texto)
+            continue
+        exp = next((
+            e for e in exps
+            if e["id"] in (m.get("cargo_id"), m.get("experiencia_id"))
+        ), None)
+        if exp is not None:
+            exp.setdefault("logros", [])
+            exp.setdefault("skills", [])
+            if m.get("tipo") == "skill":
+                add_skill(texto)
+                _append_unique(exp["skills"], texto)
+            else:
+                _append_unique(exp["logros"], texto)
+            continue
+        # Marcador general / "algo más que quieras compartir".
+        if m.get("tipo") == "skill":
+            add_skill(texto)
+        else:
+            if extra_exp is None:
+                extra_exp = {
+                    "id": -1, "cargo": extra_titles.get(lang, extra_titles["en"]),
+                    "empresa": "", "ubicacion": "", "modalidad": "",
+                    "fecha_inicio": "", "fecha_fin": "", "actual": 0,
+                    "logros": [], "skills": [],
+                }
+                exps.append(extra_exp)
+            _append_unique(extra_exp["logros"], texto)
+
+    analisis = ai.analyze_match(perfil, exps, oferta, skills, proyectos=proys)
+    tailored = ai.tailor_cv(perfil, exps, skills, oferta) if con_ia else None
+    generated = cvlib.build_cv(
+        perfil, exps, db.get_all("educacion"), db.get_all("idioma"),
+        db.get_all("certificacion"), skills, oferta, lang, tailored, proyectos=proys,
+    )
+    recomendaciones = _preview_recomendaciones(
+        generated, analisis, perfil, oferta, lang, con_ia)
+
+    preview_id = db.insert("oferta_preview", {
+        "oferta_id": item_id,
+        "idioma": lang,
+        "metodo": "IA" if con_ia else "reglas",
+        "compatibilidad": analisis.get("score", 0),
+        "datos": json.dumps(generated, ensure_ascii=False),
+        "recomendaciones": json.dumps(recomendaciones, ensure_ascii=False),
+    })
+
+    update: dict[str, Any] = {
+        "compatibilidad": analisis.get("score", 0),
+        "analisis": analisis,
+    }
+    if escribir_archivos:
+        base = CV_DIR / str(item_id)
+        (base.with_suffix(".txt")).write_text(cvlib.to_text(generated), encoding="utf-8")
+        (base.with_suffix(".md")).write_text(cvlib.to_markdown(generated), encoding="utf-8")
+        (base.with_suffix(".html")).write_text(cvlib.to_html(generated), encoding="utf-8")
+        try:
+            cvlib.to_docx(generated, base.with_suffix(".docx"))
+        except Exception:
+            pass
+        rel = str(base.relative_to(BASE_DIR)).replace("\\", "/")
+        update["cv_path"] = rel
+        update["cv_idioma"] = lang
+    db.update("oferta", item_id, update)
+
+    if crear_version:
+        num = len([v for v in db.get_all("cv_version", "id DESC") if v["oferta_id"] == item_id]) + 1
+        db.insert("cv_version", {
+            "oferta_id": item_id,
+            "idioma": lang,
+            "metodo": "IA" if con_ia else "reglas",
+            "compatibilidad": analisis.get("score", 0),
+            "marca": f"v{num}" + (" · con marcadores" if marcadores else ""),
+            "datos": json.dumps(generated, ensure_ascii=False),
+        })
+    return {
+        "preview_id": preview_id, "lang": lang, "generated": generated,
+        "analisis": analisis, "recomendaciones": recomendaciones, "con_ia": con_ia,
+    }
+
+
 @app.get("/postulaciones/{item_id}", response_class=HTMLResponse)
 def oferta_detalle(request: Request, item_id: int, ok: str = ""):
     oferta = db.get_one("oferta", item_id)
@@ -493,9 +693,20 @@ def oferta_detalle(request: Request, item_id: int, ok: str = ""):
     cv_texto = ""
     if cv_path and (BASE_DIR / cv_path).with_suffix(".txt").exists():
         cv_texto = (BASE_DIR / cv_path).with_suffix(".txt").read_text(encoding="utf-8")
+    previews = [p for p in db.get_all("oferta_preview", "id DESC") if p.get("oferta_id") == item_id]
+    preview = previews[0] if previews else None
+    preview_texto = cvlib.to_text(preview["datos"]) if preview and preview.get("datos") else ""
+    preguntas_oferta = [
+        p for p in db.get_all("entrevista", "id DESC")
+        if p.get("oferta_id") == item_id and not p.get("experiencia_id") and not p.get("proyecto_id")
+    ]
+    respondidas_oferta = sum(1 for p in preguntas_oferta if str(p.get("respuesta") or "").strip())
+    marcadores_oferta = sum(1 for m in db.get_all("marcador") if m.get("oferta_id") == item_id)
     return templates.TemplateResponse(request, "oferta_detail.html", ctx(
         request, active="postulaciones", oferta=oferta, analisis=analisis,
-        cv_texto=cv_texto, cv_path=cv_path, ok=ok))
+        cv_texto=cv_texto, cv_path=cv_path, preview=preview, preview_texto=preview_texto,
+        preguntas_oferta=len(preguntas_oferta), respondidas_oferta=respondidas_oferta,
+        marcadores_oferta=marcadores_oferta, ok=ok))
 
 
 @app.get("/postulaciones/{item_id}/editar", response_class=HTMLResponse)
@@ -518,6 +729,13 @@ def oferta_eliminar(item_id: int):
     for v in db.get_all("cv_version"):
         if v.get("oferta_id") == item_id:
             db.delete("cv_version", v["id"])
+    for pv in db.get_all("oferta_preview"):
+        if pv.get("oferta_id") == item_id:
+            for fmt in ("txt", "md", "html", "docx"):
+                p = CV_DIR / f"p{pv['id']}.{fmt}"
+                if p.exists():
+                    p.unlink()
+            db.delete("oferta_preview", pv["id"])
     for m in db.get_all("marcador"):
         if m.get("oferta_id") == item_id:
             db.delete("marcador", m["id"])
@@ -530,82 +748,45 @@ def oferta_eliminar(item_id: int):
 
 @app.post("/postulaciones/{item_id}/analizar")
 def oferta_analizar(item_id: int):
-    oferta = db.get_one("oferta", item_id)
-    if not oferta:
+    if not db.get_one("oferta", item_id):
         return RedirectResponse("/postulaciones", status_code=303)
-    perfil = db.get_profile()
-    exps = [dict(e) for e in db.get_all("experiencia")]
-    proys = [dict(p) for p in db.get_all("proyecto")]
-    skills = [dict(s) for s in db.get_all("skill")]
-
-    # Los marcadores aceptados (globales o de esta oferta) entran como datos literales.
-    marcadores = [
-        m for m in db.get_all("marcador", "id DESC")
-        if m.get("aceptado") and (not m.get("oferta_id") or m["oferta_id"] == item_id)
-    ]
-    for m in marcadores:
-        texto = m["texto"]
-        proy = next((p for p in proys if p["id"] == m.get("proyecto_id")), None)
-        if proy is not None:
-            if m.get("tipo") == "skill":
-                proy.setdefault("skills", []).append(texto)
-                skills.append({"nombre": texto, "categoria": "Marcador", "nivel": ""})
-            else:
-                proy.setdefault("logros", []).append(texto)
-            continue
-        exp = next((
-            e for e in exps
-            if e["id"] in (m.get("cargo_id"), m.get("experiencia_id"))
-        ), None)
-        if m.get("tipo") == "skill":
-            skills.append({"nombre": texto, "categoria": "Marcador", "nivel": ""})
-            if exp is not None:
-                exp.setdefault("skills", []).append(texto)
-            continue
-        if exp is None and exps:
-            exp = exps[0]
-        if exp is None:
-            exp = {"id": 0, "cargo": "Competencias adicionales", "logros": [], "skills": []}
-            exps.append(exp)
-        exp.setdefault("logros", []).append(texto)
-
-    analisis = ai.analyze_match(perfil, exps, oferta, skills, proyectos=proys)
-
-    lang = oferta.get("cv_idioma") or ai.detect_language(
-        " ".join([oferta.get("titulo", ""), oferta.get("detalle", "")]))
-    motor = ai.resolve_provider()
-    con_ia = bool(motor and motor["id"] != "none")
-    tailored = ai.tailor_cv(perfil, exps, skills, oferta) if con_ia else None
-    generated = cvlib.build_cv(
-        perfil, exps, db.get_all("educacion"), db.get_all("idioma"),
-        db.get_all("certificacion"), skills, oferta, lang, tailored, proyectos=proys,
-    )
-    base = CV_DIR / str(item_id)
-    (base.with_suffix(".txt")).write_text(cvlib.to_text(generated), encoding="utf-8")
-    (base.with_suffix(".md")).write_text(cvlib.to_markdown(generated), encoding="utf-8")
-    (base.with_suffix(".html")).write_text(cvlib.to_html(generated), encoding="utf-8")
-    try:
-        cvlib.to_docx(generated, base.with_suffix(".docx"))
-    except Exception:
-        pass
-
-    rel = str(base.relative_to(BASE_DIR)).replace("\\", "/")
-    db.update("oferta", item_id, {
-        "compatibilidad": analisis.get("score", 0),
-        "analisis": analisis,
-        "cv_path": rel,
-        "cv_idioma": lang,
-    })
-    num = len([v for v in db.get_all("cv_version", "id DESC") if v["oferta_id"] == item_id]) + 1
-    db.insert("cv_version", {
-        "oferta_id": item_id,
-        "idioma": lang,
-        "metodo": "IA" if con_ia else "reglas",
-        "compatibilidad": analisis.get("score", 0),
-        "marca": f"v{num}" + (" · con marcadores" if marcadores else ""),
-        "datos": json.dumps(generated, ensure_ascii=False),
-    })
+    _generar_cv_oferta(item_id, escribir_archivos=True, crear_version=True)
     return RedirectResponse(f"/postulaciones/{item_id}?ok=An%C3%A1lisis+y+CV+generados", status_code=303)
+
+
+@app.post("/postulaciones/{item_id}/preview")
+def oferta_preview(item_id: int):
+    if not db.get_one("oferta", item_id):
+        return RedirectResponse("/postulaciones", status_code=303)
+    _generar_cv_oferta(item_id, escribir_archivos=False, crear_version=False)
+    return RedirectResponse(
+        f"/postulaciones/{item_id}?ok=CV+de+prueba+guardado#preview", status_code=303)
+
+
+@app.get("/postulaciones/{item_id}/preview/{preview_id}/cv/{fmt}")
+def preview_cv(item_id: int, preview_id: int, fmt: str):
+    preview = db.get_one("oferta_preview", preview_id)
+    if not preview or preview["oferta_id"] != item_id or fmt not in ("txt", "md", "html", "docx"):
+        return PlainTextResponse("CV de prueba no disponible", status_code=404)
+    generado = preview["datos"]
+    base = CV_DIR / f"p{preview_id}"
+    media = {
+        "txt": "text/plain; charset=utf-8", "md": "text/markdown; charset=utf-8",
+        "html": "text/html; charset=utf-8",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }[fmt]
+    if fmt == "txt":
+        base.with_suffix(".txt").write_text(cvlib.to_text(generado), encoding="utf-8")
+    elif fmt == "md":
+        base.with_suffix(".md").write_text(cvlib.to_markdown(generado), encoding="utf-8")
+    elif fmt == "html":
+        base.with_suffix(".html").write_text(cvlib.to_html(generado), encoding="utf-8")
+    else:
+        cvlib.to_docx(generado, base.with_suffix(".docx"))
+    path = base.with_suffix("." + fmt)
+    if fmt == "html":
+        return HTMLResponse(path.read_text(encoding="utf-8"))
+    return FileResponse(path, media_type=media, filename=f"CV_prueba_{item_id}_{preview_id}.{fmt}")
 
 
 @app.get("/postulaciones/{item_id}/cv/{fmt}")
@@ -699,9 +880,36 @@ def version_eliminar(item_id: int, version_id: int):
 
 # ------------------------------------------------------------- entrevista ----
 
+_QUESTION_STOP = {
+    "que", "con", "para", "por", "como", "cual", "cuales", "sobre", "entre", "desde",
+    "hasta", "donde", "cuando", "tu", "tus", "su", "sus", "un", "una", "unos", "unas",
+    "el", "la", "los", "las", "de", "del", "al", "en", "y", "o", "a", "es", "son",
+    "fue", "has", "hay", "haz", "hazte", "mas", "más", "lo", "le", "se", "si", "te",
+    "me", "nos", "the", "and", "for", "with", "your", "you", "are", "this", "that",
+    "of", "to", "in", "on",
+}
+
+
+def _q_tokens(text: str) -> set[str]:
+    words = re.findall(r"[a-záéíóúñü0-9+#]+", str(text).lower())
+    return {w for w in words if len(w) > 2 and w not in _QUESTION_STOP}
+
+
+def _similitud_preguntas(a: str, b: str) -> float:
+    ta, tb = _q_tokens(a), _q_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    inter = len(ta & tb)
+    if not inter:
+        return 0.0
+    jaccard = inter / len(ta | tb)
+    contencion = inter / min(len(ta), len(tb))
+    return 0.45 * jaccard + 0.55 * contencion
+
+
 def _entrevista_redir(
     oferta_id: int = 0, experiencia_id: int = 0, proyecto_id: int = 0,
-    ok: str = "", error: str = "",
+    ok: str = "", error: str = "", general: int = 0,
 ) -> RedirectResponse:
     params: dict[str, Any] = {}
     if oferta_id:
@@ -710,6 +918,8 @@ def _entrevista_redir(
         params["experiencia_id"] = experiencia_id
     if proyecto_id:
         params["proyecto_id"] = proyecto_id
+    if general:
+        params["general"] = 1
     if ok:
         params["ok"] = ok
     if error:
@@ -718,43 +928,179 @@ def _entrevista_redir(
     return RedirectResponse(dest, status_code=303)
 
 
-def _preguntas_filtradas(oferta_id: int = 0, experiencia_id: int = 0, proyecto_id: int = 0) -> list[dict[str, Any]]:
+def _safe_volver(volver: str, default: str = "/entrevista") -> str:
+    value = str(volver or "").strip()
+    if not value.startswith("/") or value.startswith("//") or "\r" in value or "\n" in value:
+        return default
+    return value
+
+
+def _redirect_volver(volver: str, ok: str = "", error: str = "") -> RedirectResponse:
+    dest = _safe_volver(volver)
+    params: dict[str, Any] = {}
+    if ok:
+        params["ok"] = ok
+    if error:
+        params["error"] = error
+    if params:
+        dest += ("&" if "?" in dest else "?") + urlencode(params)
+    return RedirectResponse(dest, status_code=303)
+
+
+def _preguntas_filtradas(
+    oferta_id: int = 0, experiencia_id: int = 0, proyecto_id: int = 0, general: int = 0,
+) -> list[dict[str, Any]]:
     preguntas = db.get_all("entrevista", "id DESC")
     if experiencia_id:
         return [p for p in preguntas if p.get("experiencia_id") == experiencia_id]
     if proyecto_id:
         return [p for p in preguntas if p.get("proyecto_id") == proyecto_id]
+    if general:
+        return [
+            p for p in preguntas
+            if not p.get("oferta_id") and not p.get("experiencia_id") and not p.get("proyecto_id")
+        ]
     if oferta_id:
-        return [p for p in preguntas if p.get("oferta_id") == oferta_id]
+        return [
+            p for p in preguntas
+            if p.get("oferta_id") == oferta_id
+            and not p.get("experiencia_id") and not p.get("proyecto_id")
+        ]
     return preguntas
+
+
+def _marcadores_filtrados(
+    oferta_id: int = 0, experiencia_id: int = 0, proyecto_id: int = 0, general: int = 0,
+) -> list[dict[str, Any]]:
+    marcadores = db.get_all("marcador", "id DESC")
+    if experiencia_id:
+        return [m for m in marcadores if m.get("cargo_id") == experiencia_id]
+    if proyecto_id:
+        return [m for m in marcadores if m.get("proyecto_id") == proyecto_id]
+    if general:
+        return [
+            m for m in marcadores
+            if not m.get("oferta_id") and not m.get("cargo_id") and not m.get("proyecto_id")
+        ]
+    if oferta_id:
+        return [m for m in marcadores if m.get("oferta_id") == oferta_id]
+    return marcadores
+
+
+def _origen_pregunta(
+    p: dict[str, Any], ofertas_map: dict[int, str],
+    exps_map: dict[int, str], proys_map: dict[int, str],
+) -> str:
+    if p.get("oferta_id") and p["oferta_id"] in ofertas_map:
+        return f"Oferta: {ofertas_map[p['oferta_id']]}"
+    if p.get("experiencia_id") and p["experiencia_id"] in exps_map:
+        return f"Experiencia: {exps_map[p['experiencia_id']]}"
+    if p.get("proyecto_id") and p["proyecto_id"] in proys_map:
+        return f"Proyecto: {proys_map[p['proyecto_id']]}"
+    return "General"
+
+
+def _similares_mapa(
+    preguntas: list[dict[str, Any]], todas: list[dict[str, Any]],
+    ofertas_map: dict[int, str], exps_map: dict[int, str], proys_map: dict[int, str],
+) -> dict[int, list[dict[str, Any]]]:
+    respondidas = [p for p in todas if str(p.get("respuesta") or "").strip()]
+    out: dict[int, list[dict[str, Any]]] = {}
+    for p in preguntas:
+        candidatos: list[tuple[float, dict[str, Any]]] = []
+        for r in respondidas:
+            if r.get("id") == p.get("id"):
+                continue
+            score = _similitud_preguntas(str(p.get("pregunta", "")), str(r.get("pregunta", "")))
+            if score >= 0.52:
+                candidatos.append((score, r))
+        candidatos.sort(key=lambda x: (-x[0], -(x[1].get("id") or 0)))
+        out[p["id"]] = [{
+            "pregunta": r.get("pregunta", ""),
+            "respuesta": r.get("respuesta", ""),
+            "origen": _origen_pregunta(r, ofertas_map, exps_map, proys_map),
+            "percent": int(round(score * 100)),
+        } for score, r in candidatos[:2]]
+    return out
+
+
+def _stats_entrevista(
+    experiencias: list[dict[str, Any]], proyectos: list[dict[str, Any]],
+    ofertas: list[dict[str, Any]],
+) -> dict[str, dict[Any, dict[str, int]]]:
+    def blank() -> dict[str, int]:
+        return {"preguntas": 0, "respondidas": 0, "marcadores": 0}
+    stats: dict[str, dict[Any, dict[str, int]]] = {
+        "experiencia": {e["id"]: blank() for e in experiencias},
+        "proyecto": {p["id"]: blank() for p in proyectos},
+        "oferta": {o["id"]: blank() for o in ofertas},
+        "general": {"": blank()},
+    }
+    for p in db.get_all("entrevista"):
+        target = None
+        if p.get("experiencia_id") in stats["experiencia"]:
+            target = stats["experiencia"][p["experiencia_id"]]
+        elif p.get("proyecto_id") in stats["proyecto"]:
+            target = stats["proyecto"][p["proyecto_id"]]
+        elif p.get("oferta_id") in stats["oferta"]:
+            target = stats["oferta"][p["oferta_id"]]
+        elif not p.get("oferta_id") and not p.get("experiencia_id") and not p.get("proyecto_id"):
+            target = stats["general"][""]
+        if target is not None:
+            target["preguntas"] += 1
+            if str(p.get("respuesta") or "").strip():
+                target["respondidas"] += 1
+    for m in db.get_all("marcador"):
+        if m.get("cargo_id") in stats["experiencia"]:
+            stats["experiencia"][m["cargo_id"]]["marcadores"] += 1
+        if m.get("proyecto_id") in stats["proyecto"]:
+            stats["proyecto"][m["proyecto_id"]]["marcadores"] += 1
+        if m.get("oferta_id") in stats["oferta"]:
+            stats["oferta"][m["oferta_id"]]["marcadores"] += 1
+        if not m.get("oferta_id") and not m.get("cargo_id") and not m.get("proyecto_id"):
+            stats["general"][""]["marcadores"] += 1
+    return stats
 
 
 @app.get("/entrevista", response_class=HTMLResponse)
 def entrevista(
     request: Request, oferta_id: int = 0, experiencia_id: int = 0, proyecto_id: int = 0,
-    ok: str = "", error: str = "",
+    general: int = 0, ok: str = "", error: str = "",
 ):
     oferta = db.get_one("oferta", oferta_id) if oferta_id else None
     experiencia = db.get_one("experiencia", experiencia_id) if experiencia_id else None
     proyecto = db.get_one("proyecto", proyecto_id) if proyecto_id else None
-    preguntas = _preguntas_filtradas(oferta_id, experiencia_id, proyecto_id)
-    marcadores = db.get_all("marcador", "id DESC")
+    if experiencia or proyecto or oferta:
+        general = 0
+    preguntas = _preguntas_filtradas(oferta_id, experiencia_id, proyecto_id, general)
+    marcadores = _marcadores_filtrados(oferta_id, experiencia_id, proyecto_id, general)
     experiencias = db.get_all("experiencia")
     proyectos = db.get_all("proyecto")
+    ofertas = db.get_all("oferta", "fecha_captura DESC, id DESC")
+    ofertas_opt = _ofertas_opciones()
+    ofertas_map = {o["id"]: o["label"] for o in ofertas_opt}
+    exps_map = {e["id"]: (e.get("cargo") or f"Experiencia {e['id']}") for e in experiencias}
+    proys_map = {p["id"]: (p.get("nombre") or f"Proyecto {p['id']}") for p in proyectos}
     foco_nombre = ""
     if experiencia:
         foco_nombre = experiencia.get("cargo", "") + (f" · {experiencia.get('empresa')}" if experiencia.get("empresa") else "")
     elif proyecto:
         foco_nombre = proyecto.get("nombre", "") or "Proyecto personal"
+    elif general:
+        foco_nombre = "Algo más que quieras compartir"
     elif oferta:
-        foco_nombre = oferta.get("titulo", "")
+        foco_nombre = _oferta_label(oferta)
+    similares_map = _similares_mapa(
+        preguntas, db.get_all("entrevista", "id DESC"), ofertas_map, exps_map, proys_map)
     return templates.TemplateResponse(request, "entrevista.html", ctx(
-        request, active="entrevista", oferta=oferta, ofertas=db.get_all("oferta", "fecha_captura DESC, id DESC"),
-        experiencia=experiencia, proyecto=proyecto, foco_nombre=foco_nombre,
+        request, active="entrevista", oferta=oferta, ofertas=ofertas,
+        ofertas_opt=ofertas_opt, oferta_label=_oferta_label(oferta) if oferta else "",
+        experiencia=experiencia, proyecto=proyecto, general=general, foco_nombre=foco_nombre,
         experiencias=experiencias, proyectos=proyectos,
-        exps_map={e["id"]: (e.get("cargo") or f"Experiencia {e['id']}") for e in experiencias},
-        proys_map={p["id"]: (p.get("nombre") or f"Proyecto {p['id']}") for p in proyectos},
-        preguntas=preguntas, marcadores=marcadores, ok=ok, error=error))
+        exps_map=exps_map, proys_map=proys_map,
+        stats=_stats_entrevista(experiencias, proyectos, ofertas),
+        preguntas=preguntas, similares_map=similares_map,
+        marcadores=marcadores, ok=ok, error=error))
 
 
 @app.post("/entrevista/generar")
@@ -763,9 +1109,20 @@ async def entrevista_generar(request: Request):
     oferta_id = int(str(form.get("oferta_id", "0")) or 0)
     experiencia_id = int(str(form.get("experiencia_id", "0")) or 0)
     proyecto_id = int(str(form.get("proyecto_id", "0")) or 0)
+    general = 1 if str(form.get("general", "")) in ("1", "true", "on", "general") else 0
     oferta = db.get_one("oferta", oferta_id) if oferta_id else None
     experiencia = db.get_one("experiencia", experiencia_id) if experiencia_id else None
     proyecto = db.get_one("proyecto", proyecto_id) if proyecto_id else None
+    if experiencia_id and not experiencia:
+        return _entrevista_redir(error="Experiencia no encontrada")
+    if proyecto_id and not proyecto:
+        return _entrevista_redir(error="Proyecto no encontrado")
+    if oferta_id and not oferta:
+        return _entrevista_redir(error="Oferta no encontrada")
+    if experiencia or proyecto or oferta:
+        general = 0
+    if not (experiencia or proyecto or oferta or general):
+        return _entrevista_redir(error="Elige un foco para generar preguntas")
     perfil = db.get_profile()
     exps = db.get_all("experiencia")
     skills = db.get_all("skill")
@@ -779,19 +1136,30 @@ async def entrevista_generar(request: Request):
             "tipo": "experiencia", "id": experiencia_id,
             "cargo": experiencia.get("cargo", ""), "empresa": experiencia.get("empresa", ""),
             "nombre": experiencia.get("cargo") or "ese trabajo",
+            "descripcion": experiencia.get("descripcion", ""),
+            "logros": experiencia.get("logros", []) or [],
+            "skills": experiencia.get("skills", []) or [],
         }
     elif proyecto:
         foco = {
             "tipo": "proyecto", "id": proyecto_id,
             "nombre": proyecto.get("nombre") or "ese proyecto",
             "descripcion": proyecto.get("descripcion", ""),
+            "logros": proyecto.get("logros", []) or [],
+            "skills": proyecto.get("skills", []) or [],
         }
+    elif general:
+        foco = {"tipo": "general", "nombre": "algo más que quieras compartir"}
     # Reemplaza solo preguntas anteriores del mismo foco que sigan sin respuesta.
     for p in db.get_all("entrevista"):
         if experiencia_id:
             mismo_foco = p.get("experiencia_id") == experiencia_id
         elif proyecto_id:
             mismo_foco = p.get("proyecto_id") == proyecto_id
+        elif general:
+            mismo_foco = (
+                not p.get("oferta_id") and not p.get("experiencia_id") and not p.get("proyecto_id")
+            )
         else:
             mismo_foco = (
                 p.get("oferta_id") == (oferta_id or None)
@@ -807,7 +1175,8 @@ async def entrevista_generar(request: Request):
             "proyecto_id": proyecto_id or None,
             "pregunta": p, "respuesta": "",
         })
-    return _entrevista_redir(oferta_id, experiencia_id, proyecto_id, ok="Preguntas generadas")
+    return _entrevista_redir(
+        oferta_id, experiencia_id, proyecto_id, ok="Preguntas generadas", general=general)
 
 
 @app.post("/entrevista/guardar")
@@ -816,33 +1185,26 @@ async def entrevista_guardar(request: Request):
     oferta_id = int(str(form.get("oferta_id", "0")) or 0)
     experiencia_id = int(str(form.get("experiencia_id", "0")) or 0)
     proyecto_id = int(str(form.get("proyecto_id", "0")) or 0)
+    general = 1 if str(form.get("general", "")) in ("1", "true", "on", "general") else 0
     for key, value in form.multi_items():
         if key.startswith("respuesta_"):
             pid = key.replace("respuesta_", "")
             if pid.isdigit():
                 db.update("entrevista", int(pid), {"respuesta": str(value)})
-    return _entrevista_redir(oferta_id, experiencia_id, proyecto_id, ok="Respuestas guardadas")
+    return _entrevista_redir(
+        oferta_id, experiencia_id, proyecto_id, ok="Respuestas guardadas", general=general)
 
 
-@app.post("/entrevista/extraer")
-async def entrevista_extraer(request: Request):
-    form = await request.form()
-    oferta_id = int(str(form.get("oferta_id", "0")) or 0)
-    experiencia_id = int(str(form.get("experiencia_id", "0")) or 0)
-    proyecto_id = int(str(form.get("proyecto_id", "0")) or 0)
-    # Guarda lo escrito aunque el usuario pulse «Extraer» sin pulsar antes «Guardar».
-    for key, value in form.multi_items():
-        if key.startswith("respuesta_"):
-            pid = key.replace("respuesta_", "")
-            if pid.isdigit():
-                db.update("entrevista", int(pid), {"respuesta": str(value)})
-    preguntas = _preguntas_filtradas(oferta_id, experiencia_id, proyecto_id)
+def _extraer_marcadores_foco(
+    oferta_id: int, experiencia_id: int, proyecto_id: int, general: int = 0,
+) -> int:
+    preguntas = _preguntas_filtradas(oferta_id, experiencia_id, proyecto_id, general)
     respondidas = [p for p in preguntas if str(p.get("respuesta", "")).strip()]
     if not respondidas:
-        return _entrevista_redir(
-            oferta_id, experiencia_id, proyecto_id,
-            error="Responde al menos una pregunta para extraer marcadores")
-    answers = [{"id": p["id"], "pregunta": p["pregunta"], "respuesta": p["respuesta"]} for p in respondidas]
+        raise ValueError("Responde al menos una pregunta para extraer marcadores")
+    answers = [{
+        "id": p["id"], "pregunta": p["pregunta"], "respuesta": p["respuesta"],
+    } for p in respondidas]
     experiencias = db.get_all("experiencia")
     proyectos = db.get_all("proyecto")
     candidatos = ai.extract_markers(answers, experiencias, proyectos, experiencia_id, proyecto_id)
@@ -859,32 +1221,124 @@ async def entrevista_extraer(request: Request):
             continue
         if texto.casefold() in existentes:
             continue
+        if experiencia_id:
+            cargo_id, proy_id = experiencia_id, None
+        elif proyecto_id:
+            cargo_id, proy_id = None, proyecto_id
+        elif oferta_id:
+            cargo_id = m.get("cargo_id") or None
+            proy_id = m.get("proyecto_id") or None
+        else:
+            cargo_id, proy_id = None, None
+        entrevista_id = next((
+            a["id"] for a in answers
+            if evidencia.casefold() in str(a.get("respuesta", "")).casefold()
+        ), respondidas[0]["id"])
         db.insert("marcador", {
-            "entrevista_id": respondidas[0]["id"], "oferta_id": oferta_id or None,
+            "entrevista_id": entrevista_id, "oferta_id": oferta_id or None,
             "texto": texto, "tipo": m.get("tipo", "logro"),
-            "cargo_id": m.get("cargo_id") or experiencia_id or None,
-            "proyecto_id": m.get("proyecto_id") or proyecto_id or None,
+            "cargo_id": cargo_id, "proyecto_id": proy_id,
             "evidencia": evidencia, "aceptado": 1,
         })
         existentes.add(texto.casefold())
         guardados += 1
+    return guardados
+
+
+@app.post("/entrevista/extraer")
+async def entrevista_extraer(request: Request):
+    form = await request.form()
+    oferta_id = int(str(form.get("oferta_id", "0")) or 0)
+    experiencia_id = int(str(form.get("experiencia_id", "0")) or 0)
+    proyecto_id = int(str(form.get("proyecto_id", "0")) or 0)
+    general = 1 if str(form.get("general", "")) in ("1", "true", "on", "general") else 0
+    # Guarda lo escrito aunque el usuario pulse «Extraer» sin pulsar antes «Guardar».
+    for key, value in form.multi_items():
+        if key.startswith("respuesta_"):
+            pid = key.replace("respuesta_", "")
+            if pid.isdigit():
+                db.update("entrevista", int(pid), {"respuesta": str(value)})
+    try:
+        guardados = _extraer_marcadores_foco(oferta_id, experiencia_id, proyecto_id, general)
+    except ValueError as exc:
+        return _entrevista_redir(
+            oferta_id, experiencia_id, proyecto_id, error=str(exc), general=general)
     return _entrevista_redir(
         oferta_id, experiencia_id, proyecto_id,
-        ok=f"{guardados} marcadores extraídos")
+        ok=f"{guardados} marcadores extraídos", general=general)
+
+
+@app.post("/entrevista/compartir")
+async def entrevista_compartir(request: Request):
+    form = await request.form()
+    texto = str(form.get("texto", "")).strip()
+    if not texto:
+        return _entrevista_redir(general=1, error="Escribe algo para compartir")
+    db.insert("entrevista", {
+        "oferta_id": None, "experiencia_id": None, "proyecto_id": None,
+        "pregunta": "Algo más que quieras compartir", "respuesta": texto,
+    })
+    if str(form.get("extraer", "")) in ("1", "true", "on"):
+        try:
+            guardados = _extraer_marcadores_foco(0, 0, 0, 1)
+            return _entrevista_redir(
+                general=1, ok=f"Respuesta guardada · {guardados} marcadores extraídos")
+        except ValueError:
+            pass
+    return _entrevista_redir(general=1, ok="Respuesta guardada")
 
 
 @app.post("/marcador/{item_id}/aceptar")
-def marcador_aceptar(item_id: int):
+def marcador_aceptar(item_id: int, volver: str = Form("")):
     m = db.get_one("marcador", item_id)
     if m:
         db.update("marcador", item_id, {"aceptado": 0 if m.get("aceptado") else 1})
-    return RedirectResponse("/entrevista?ok=Marcador+actualizado", status_code=303)
+    return _redirect_volver(volver, ok="Marcador actualizado")
 
 
 @app.post("/marcador/{item_id}/eliminar")
-def marcador_eliminar(item_id: int):
+def marcador_eliminar(item_id: int, volver: str = Form("")):
     db.delete("marcador", item_id)
-    return RedirectResponse("/entrevista?ok=Marcador+eliminado", status_code=303)
+    return _redirect_volver(volver, ok="Marcador eliminado")
+
+
+@app.post("/marcador/{item_id}/aplicar")
+def marcador_aplicar(item_id: int, destino: str = Form("logro"), volver: str = Form("")):
+    m = db.get_one("marcador", item_id)
+    if not m:
+        return _redirect_volver(volver, error="Marcador no encontrado")
+    texto = str(m.get("texto", "")).strip()
+    if not texto:
+        return _redirect_volver(volver, error="Marcador vacío")
+    destino = "skill" if destino == "skill" else "logro"
+    table = "experiencia" if m.get("cargo_id") else ("proyecto" if m.get("proyecto_id") else "")
+    if table:
+        target_id = m.get("cargo_id") or m.get("proyecto_id")
+        item = db.get_one(table, target_id)
+        if item:
+            field = "skills" if destino == "skill" else "logros"
+            cur = [str(x) for x in (item.get(field) or [])]
+            nombre = item.get("cargo") if table == "experiencia" else item.get("nombre")
+            if _append_unique(cur, texto):
+                db.update(table, target_id, {field: cur})
+                return _redirect_volver(
+                    volver, ok=f"Marcador añadido a {field} de {nombre or 'el elemento'}")
+            return _redirect_volver(volver, ok="Ese marcador ya estaba añadido")
+    if destino == "skill" or m.get("tipo") == "skill":
+        existe = any(
+            str(s.get("nombre", "")).strip().casefold() == texto.casefold()
+            for s in db.get_all("skill")
+        )
+        if not existe:
+            db.insert("skill", {
+                "nombre": texto, "categoria": "Marcador", "nivel": "",
+                "orden": len(db.get_all("skill")) + 1,
+            })
+            return _redirect_volver(volver, ok="Marcador añadido a habilidades")
+        return _redirect_volver(volver, ok="Esa habilidad ya estaba en tu perfil")
+    return _redirect_volver(
+        volver,
+        ok="Marcador general: se incluirá en «Competencias adicionales» del CV")
 
 
 # ----------------------------------------------------------------- config ----

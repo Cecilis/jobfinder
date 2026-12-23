@@ -127,6 +127,18 @@ CREATE TABLE IF NOT EXISTS cv_version (
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- CV de prueba (preview) guardado por oferta: recomendaciones + datos del CV.
+CREATE TABLE IF NOT EXISTS oferta_preview (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    oferta_id       INTEGER NOT NULL,
+    idioma          TEXT NOT NULL DEFAULT 'es',
+    metodo          TEXT NOT NULL DEFAULT '',
+    compatibilidad  INTEGER,
+    datos           TEXT NOT NULL DEFAULT '{}',
+    recomendaciones TEXT NOT NULL DEFAULT '{}',
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Preguntas de descubrimiento y respuestas del candidato.
 CREATE TABLE IF NOT EXISTS entrevista (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -174,6 +186,7 @@ JSON_FIELDS: dict[str, tuple[str, ...]] = {
     "experiencia": ("logros", "skills"),
     "proyecto": ("logros", "skills"),
     "oferta": ("requisitos", "idiomas", "paises_admitidos", "analisis"),
+    "oferta_preview": ("datos", "recomendaciones"),
 }
 
 
@@ -204,7 +217,7 @@ def init_db() -> None:
         # Migraciones ligeras para bases creadas antes de estas columnas.
         for tabla, columnas in {
             "entrevista": ["experiencia_id", "proyecto_id"],
-            "marcador": ["proyecto_id"],
+            "marcador": ["oferta_id", "proyecto_id"],
         }.items():
             existing = [r[1] for r in conn.execute(f"PRAGMA table_info({tabla})").fetchall()]
             for col in columnas:

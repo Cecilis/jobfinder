@@ -92,6 +92,30 @@ function growVisibleTextareas(root = document) {
   activar(new URLSearchParams(location.search).get('tab') || botones[0].dataset.tab, false);
 })();
 
+// Combo de ofertas: ir a la oferta seleccionada (empresa - fecha - cargo).
+(function irOferta() {
+  const sel = document.getElementById('ir-oferta');
+  if (!sel) return;
+  sel.addEventListener('change', () => {
+    if (sel.value) location.href = sel.value;
+  });
+})();
+
+// Copiar una respuesta anterior similar al campo de la pregunta actual.
+document.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-usar-respuesta]');
+  if (!btn) return;
+  const target = document.getElementById(btn.dataset.usarRespuesta);
+  const block = btn.closest('.similar-answer');
+  const data = block ? block.querySelector('.similar-answer-data') : null;
+  if (!target || !data) return;
+  try {
+    target.value = JSON.parse(data.textContent);
+    growTextarea(target);
+    target.focus();
+  } catch (e) { /* respuesta no disponible */ }
+});
+
 // Filtros locales de la tabla de postulaciones.
 (function filtros() {
   const q = document.getElementById('f-q');

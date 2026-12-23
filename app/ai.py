@@ -822,9 +822,16 @@ def _rule_analyze(profile, experiencias, job, skills, proyectos=None) -> dict[st
 QUESTIONS_SYSTEM = SYSTEM_GROUNDING + (
     " Genera preguntas de entrevista para descubrir experiencia que el CV no muestra. "
     "Devuelve exactamente {\"preguntas\":[\"...\"]} con 6 a 8 preguntas en español, "
-    "concretas y abiertas. Basate en los datos del perfil y en los requisitos que faltan "
-    "de la oferta. Pregunta por proyectos concretos, herramientas usadas, resultados "
-    "medibles, alcance y decisiones técnicas. No pidas inventar nada."
+    "concretas y abiertas. Basate en los datos del perfil, en los requisitos que faltan "
+    "de la oferta y en el foco indicado. "
+    "Si el foco es una experiencia laboral, indaga funciones concretas que hacía, "
+    "herramientas y tecnologías que utilizó, procedimientos y formas de trabajo, "
+    "resultados/alcance y decisiones que tomó. "
+    "Si el foco es un proyecto personal, indaga objetivo, tecnologías, decisiones y resultados. "
+    "Si el foco es general, invita a compartir experiencia adicional (cursos, voluntariado, "
+    "herramientas, logros o responsabilidades que no estén en el CV). "
+    "Si es una oferta, prepara preguntas de entrevista para que el candidato cuente ejemplos "
+    "concretos de su experiencia relacionados con los requisitos. No pidas inventar nada."
 )
 
 
@@ -846,6 +853,13 @@ def generate_questions(
         "oferta": {"titulo": job.get("titulo", ""), "requisitos": job.get("requisitos", []) or []},
         "faltantes_en_perfil": faltantes or [],
         "foco": foco,
+        "experiencias": [
+            {
+                "id": e.get("id"), "cargo": e.get("cargo", ""), "empresa": e.get("empresa", ""),
+                "descripcion": e.get("descripcion", ""), "logros": e.get("logros", []) or [],
+                "skills": e.get("skills", []) or [],
+            } for e in experiencias[:6]
+        ],
     }
     if foco:
         try:
@@ -855,16 +869,29 @@ def generate_questions(
                 return preguntas[:8]
         except Exception:
             pass
+        tipo = str(foco.get("tipo", ""))
         nombre = foco.get("nombre") or foco.get("cargo") or "ese trabajo"
+        if tipo == "general":
+            return [
+                "¿Hay cursos, certificaciones o formación que no estén en tu CV y que quieras destacar?",
+                "¿Has hecho trabajo voluntario, freelance, docencia o mentoring? Cuéntalo brevemente.",
+                "¿Qué herramientas, tecnologías o procedimientos conoces que no aparezcan todavía en tu perfil?",
+                "¿Hay algún logro o responsabilidad que no hayas incluido en tu CV por parecer secundario?",
+                "¿Qué tipo de tareas o proyectos disfrutas más y en cuáles tienes más experiencia?",
+                "¿Hay algo más sobre tu disponibilidad, idiomas o forma de trabajar que quieras compartir?",
+            ]
         out_foco = [
-            f"¿Qué hiciste exactamente en {nombre}? Describe una tarea concreta.",
-            f"¿Qué tecnologías o herramientas usaste en {nombre}?",
-            f"¿Qué resultado medible obtuviste en {nombre}?",
-            f"¿Qué decisiones técnicas tomaste en {nombre} y por qué?",
+            f"¿Qué funciones o tareas concretas hacías en {nombre}? Describe un día típico o una tarea puntual.",
+            f"¿Qué herramientas y tecnologías utilizaste en {nombre}? Menciona cuáles y para qué.",
+            f"¿Qué procedimientos, metodologías o formas de trabajo seguiste en {nombre}?",
+            f"¿Qué resultado medible o mejora concreta lograste en {nombre} y cómo lo conseguiste?",
+            f"¿Qué decisiones técnicas o de proceso tomaste en {nombre} y por qué?",
+            f"¿Con quién colaboraste en {nombre} y qué alcance tenía lo que hacías?",
+            f"¿Resolviste algún problema o incidencia en {nombre}? Cuenta qué pasó y qué hiciste.",
             f"¿Hay algo de {nombre} que no hayas puesto en el CV y que pueda sumar?",
         ]
         if foco.get("descripcion"):
-            out_foco.insert(1, f"En {nombre} describiste: «{str(foco['descripcion'])[:180]}». ¿Qué logro o detalle concreto puedes añadir?")
+            out_foco.insert(1, f"En {nombre} describiste: «{str(foco['descripcion'])[:180]}». ¿Qué funciones, herramientas o logro concreto puedes añadir?")
         return out_foco[:8]
     try:
         result = _chat_json(QUESTIONS_SYSTEM, json.dumps(payload, ensure_ascii=False))
@@ -885,13 +912,15 @@ def generate_questions(
 
 
 MARKERS_SYSTEM = SYSTEM_GROUNDING + (
-    " Extrae marcadores de las respuestas del candidato. Devuelve exactamente: "
+    " Extrae marcadores literales de las respuestas del candidato. Devuelve exactamente: "
     "{\"marcadores\":[{\"texto\":\"...\",\"tipo\":\"logro\",\"cargo_id\":0,\"proyecto_id\":0,\"evidencia\":\"...\"}]}. "
-    "tipo debe ser 'logro' (acción/resultado) o 'skill' (tecnología/herramienta/competencia). "
+    "tipo debe ser 'logro' (función, procedimiento, responsabilidad o resultado concreto) "
+    "o 'skill' (tecnología, herramienta, metodología o competencia). "
     "texto = el dato concreto, copiado literalmente de la respuesta. "
     "evidencia = la frase exacta de la respuesta de la que sale. "
     "cargo_id = el id del cargo relacionado, o 0. proyecto_id = el id del proyecto relacionado, o 0. "
-    "No inventes ni parafrasees."
+    "Prioriza funciones, herramientas, tecnologías, procedimientos y logros que puedas "
+    "convertir en viñetas o habilidades del CV. No inventes, resumas ni parafrasees."
 )
 
 _MARKER_VERBS = (

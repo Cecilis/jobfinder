@@ -46,26 +46,33 @@ En **Postulaciones** → **Nueva oferta**:
 
 Si la oferta está detrás de un login o usa mucho JavaScript, pega directamente el texto en la caja.
 
-## 3. Analizar y generar el CV
+Los combos de ofertas (en **Ofertas** y en **Entrevistas**) muestran `empresa - fecha - cargo` para ubicarlas rápido cuando hay varias del mismo lugar. Si la oferta no tiene fecha de publicación, se usa la fecha de captura.
 
-Abre la oferta guardada y pulsa **Analizar y generar CV**. La app:
+## 3. CV de prueba (preview) y CV final
+
+Abre la oferta guardada y pulsa **Generar CV de prueba** para ver y guardar, asociada a esa oferta, la recomendación de cómo mostrar tu información: resumen sugerido, palabras clave, habilidades priorizadas, experiencias y logros destacados, proyectos incluidos y consejos. Puedes descargar ese preview en `.txt`, `.docx` o `.html`. No reemplaza tu CV final.
+
+Pulsa **Analizar y generar CV** cuando quieras el CV final. La app:
 
 1. Compara tu perfil con los requisitos y calcula un porcentaje de compatibilidad.
 2. Muestra coincidencias, requisitos que no aparecen en tu perfil y consejos.
-3. Genera un CV en el idioma de la oferta (o el que elijas en el formulario).
+3. Guarda también un preview actualizado.
+4. Genera un CV en el idioma de la oferta (o el que elijas en el formulario).
 
 Los archivos quedan en `data/cv/<id>.txt`, `.md`, `.docx` y `.html`. Desde la página de la oferta puedes descargarlos o ver el contenido. Para enviar, usa preferiblemente **`.docx`** o el **`.html` impreso a PDF**.
 
 Cada análisis guarda además una **versión** del CV en la base de datos, asociada a esa oferta. En **Versiones del CV** puedes ver el historial (`v1`, `v2`…), descargar cualquier versión en `.docx`/`.txt`/`.html` o **restaurarla** sin volver a llamar a la IA y sin gastar key.
 
-## 4. Descubrir marcadores
+## 4. Indagar experiencia, compartir algo más y preparar entrevistas
 
-En **Marcadores** (o desde la oferta, *Descubrir marcadores*):
+En **Entrevistas**:
 
-1. Elige la oferta (opcional) y pulsa **Generar preguntas**. La app pregunta por proyectos, herramientas, resultados medibles y experiencia que el CV no muestra. Si entras desde **«Indagar»** en un cargo o proyecto, las preguntas se centran en ese elemento y los marcadores quedan vinculados a él.
-2. Responde en texto libre: largo o corto, sin formato. Guarda las respuestas o pulsa directamente **Extraer marcadores** (también guarda lo escrito).
-3. Pulsa **Extraer marcadores**. La IA propone datos concretos, pero **solo se guardan los que aparecen literalmente en tus respuestas**. Sin IA activa se usa un respaldo local que copia literalmente habilidades y frases de acción/cifras.
-4. Acepta o descarta cada marcador. Los aceptados se incorporan al CV y al análisis de compatibilidad de esa oferta; si están ligados a un proyecto personal, se añaden a su bloque en la sección `PROYECTOS`.
+1. **Por experiencia o proyecto**: elige un cargo o proyecto y pulsa **Indagar**. Las preguntas indagan funciones concretas, herramientas, tecnologías, procedimientos, alcance y resultados. Al crear una experiencia o proyecto nuevo, la indagación se abre automáticamente.
+2. **General · algo más que quieras compartir**: escribe libremente cursos, voluntariado, herramientas, logros u otra información extra y pulsa **Guardar y extraer marcadores**.
+3. **Soporte para entrevistas por oferta**: elige la oferta (combo `empresa - fecha - cargo`) y genera preguntas para preparar la entrevista. Los marcadores de la oferta quedan como puntos a mencionar.
+4. Responde en texto libre: largo o corto, sin formato. **Las respuestas se guardan por pregunta** y las ya respondidas no se borran al regenerar preguntas. Si una pregunta nueva se parece a otra que ya respondiste, se muestra tu respuesta anterior como referencia con el botón **Usar esta respuesta**.
+5. Pulsa **Extraer marcadores**. La IA propone datos concretos, pero **solo se guardan los que aparecen literalmente en tus respuestas**. Sin IA activa se usa un respaldo local que copia literalmente habilidades y frases de acción/cifras.
+6. Acepta o descarta cada marcador. Con **Añadir a logros** o **Añadir a habilidades** lo incorporas a la experiencia o proyecto para que quede guardado y lo puedas ajustar en **Mi data**. Los marcadores generales de habilidad se añaden a tus habilidades; los generales de logro se incluyen en «Competencias adicionales» del CV.
 
 Esto permite mejorar el CV sin inventar: no se añade nada que no hayas escrito tú, pero se expresa desde la perspectiva de lo que el reclutador y el ATS necesitan ver.
 

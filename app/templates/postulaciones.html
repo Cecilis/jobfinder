@@ -18,6 +18,10 @@
       <option value="">Todas las modalidades</option>
       {% for m in ['Remoto','Híbrido','En sitio'] %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
     </select>
+    <select id="ir-oferta" title="Ir a una oferta (empresa - fecha - cargo)">
+      <option value="">Ir a oferta…</option>
+      {% for o in ofertas_opt %}<option value="/postulaciones/{{ o.id }}">{{ o.label }}</option>{% endfor %}
+    </select>
   </div>
   <div class="table-wrap">
     <table>
