@@ -45,15 +45,19 @@
   <form class="card" method="post" action="/perfil/guardar">
     <input type="hidden" name="tab" value="personal">
     <div class="card-head"><h2>Datos personales</h2><button class="btn primary small" type="submit">Guardar</button></div>
-    <div class="row">
-      <label class="wide">Nombre <input name="nombre" value="{{ profile.nombre or '' }}" placeholder="Nombre y apellido"></label>
-      <label class="wide">Título profesional <input name="titulo" value="{{ profile.titulo or '' }}" placeholder="Ej. Backend Developer"></label>
+    <div class="row cols-2">
+      <label>Nombre <input name="nombre" value="{{ profile.nombre or '' }}" placeholder="Nombre y apellido"></label>
+      <label>Título profesional <input name="titulo" value="{{ profile.titulo or '' }}" placeholder="Ej. Backend Developer"></label>
+    </div>
+    <div class="row cols-3">
       <label>Email <input name="email" value="{{ profile.email or '' }}"></label>
       <label>Teléfono <input name="telefono" value="{{ profile.telefono or '' }}"></label>
       <label>Ubicación <input name="ubicacion" value="{{ profile.ubicacion or '' }}"></label>
-      <label class="wide">LinkedIn <input name="linkedin" value="{{ profile.linkedin or '' }}"></label>
-      <label class="wide">GitHub <input name="github" value="{{ profile.github or '' }}"></label>
-      <label class="wide">Web <input name="web" value="{{ profile.web or '' }}"></label>
+    </div>
+    <div class="row cols-3">
+      <label>LinkedIn <input name="linkedin" value="{{ profile.linkedin or '' }}"></label>
+      <label>GitHub <input name="github" value="{{ profile.github or '' }}"></label>
+      <label>Web <input name="web" value="{{ profile.web or '' }}"></label>
     </div>
     <label>Resumen profesional <span class="hint">palabras concretas: años, stack, tipo de proyectos</span>
       <textarea name="resumen" rows="3">{{ profile.resumen or '' }}</textarea>
@@ -76,9 +80,11 @@
         <button class="btn small danger" type="submit" form="del-exp-{{ e.id }}" formmethod="post">Eliminar</button>
       </div>
     </div>
-    <div class="row">
-      <label class="wide">Cargo <input name="cargo" value="{{ e.cargo or '' }}"></label>
-      <label class="wide">Empresa <input name="empresa" value="{{ e.empresa or '' }}"></label>
+    <div class="row cols-2">
+      <label>Cargo <input name="cargo" value="{{ e.cargo or '' }}"></label>
+      <label>Empresa <input name="empresa" value="{{ e.empresa or '' }}"></label>
+    </div>
+    <div class="row cols-4">
       <label>Ubicación <input name="ubicacion" value="{{ e.ubicacion or '' }}"></label>
       <label>Modalidad <input name="modalidad" value="{{ e.modalidad or '' }}" placeholder="Remoto / Híbrido"></label>
       <label>Desde <input name="fecha_inicio" value="{{ e.fecha_inicio or '' }}" placeholder="2021-03"></label>
@@ -100,8 +106,10 @@
   <details class="card add"><summary>Agregar experiencia</summary>
     <form method="post" action="/seccion/experiencia/guardar">
       <input type="hidden" name="tab" value="experiencia">
-      <div class="row">
-        <label class="wide">Cargo <input name="cargo"></label><label class="wide">Empresa <input name="empresa"></label>
+      <div class="row cols-2">
+        <label>Cargo <input name="cargo"></label><label>Empresa <input name="empresa"></label>
+      </div>
+      <div class="row cols-4">
         <label>Ubicación <input name="ubicacion"></label><label>Modalidad <input name="modalidad"></label>
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
@@ -129,9 +137,11 @@
         <button class="btn small danger" type="submit" form="del-proy-{{ p.id }}" formmethod="post">Eliminar</button>
       </div>
     </div>
-    <div class="row">
-      <label class="wide">Nombre <input name="nombre" value="{{ p.nombre or '' }}"></label>
-      <label class="wide">URL <input name="url" value="{{ p.url or '' }}" placeholder="https://github.com/..."></label>
+    <div class="row cols-2">
+      <label>Nombre <input name="nombre" value="{{ p.nombre or '' }}"></label>
+      <label>URL <input name="url" value="{{ p.url or '' }}" placeholder="https://github.com/..."></label>
+    </div>
+    <div class="row cols-2">
       <label>Desde <input name="fecha_inicio" value="{{ p.fecha_inicio or '' }}" placeholder="2024-01"></label>
       <label>Hasta <input name="fecha_fin" value="{{ p.fecha_fin or '' }}" placeholder="2024-06"></label>
     </div>
@@ -147,8 +157,10 @@
   <details class="card add"><summary>Agregar proyecto personal</summary>
     <form method="post" action="/seccion/proyecto/guardar">
       <input type="hidden" name="tab" value="proyectos">
-      <div class="row">
-        <label class="wide">Nombre <input name="nombre"></label><label class="wide">URL <input name="url"></label>
+      <div class="row cols-2">
+        <label>Nombre <input name="nombre"></label><label>URL <input name="url"></label>
+      </div>
+      <div class="row cols-2">
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
       <label class="check"><input type="checkbox" name="destacado" value="1"> Destacar siempre en el CV</label>
@@ -165,8 +177,10 @@
   <details class="card add"><summary>Agregar educación</summary>
     <form method="post" action="/seccion/educacion/guardar">
       <input type="hidden" name="tab" value="educacion">
-      <div class="row">
-        <label class="wide">Título <input name="titulo"></label><label class="wide">Institución <input name="institucion"></label>
+      <div class="row cols-2">
+        <label>Título <input name="titulo"></label><label>Institución <input name="institucion"></label>
+      </div>
+      <div class="row cols-2">
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
       <label>Descripción <textarea name="descripcion" rows="2"></textarea></label>
@@ -204,9 +218,11 @@
   <details class="card add"><summary>Agregar certificación</summary>
     <form method="post" action="/seccion/certificacion/guardar">
       <input type="hidden" name="tab" value="certs">
-      <div class="row">
-        <label class="wide">Nombre <input name="nombre"></label><label>Emisor <input name="emisor"></label>
-        <label>Fecha <input name="fecha"></label><label class="wide">URL <input name="url"></label>
+      <div class="row cols-2">
+        <label>Nombre <input name="nombre"></label><label>URL <input name="url"></label>
+      </div>
+      <div class="row cols-2">
+        <label>Emisor <input name="emisor"></label><label>Fecha <input name="fecha"></label>
       </div>
       <button class="btn primary" type="submit">Agregar</button>
     </form>
