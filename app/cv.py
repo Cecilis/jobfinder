@@ -18,26 +18,31 @@ HEADINGS = {
         "contacto": "DATOS DE CONTACTO", "resumen": "PERFIL PROFESIONAL",
         "exp": "EXPERIENCIA LABORAL", "edu": "EDUCACIÓN",
         "skills": "HABILIDADES", "langs": "IDIOMAS", "certs": "CERTIFICACIONES",
+        "proyectos": "PROYECTOS",
     },
     "en": {
         "contacto": "CONTACT", "resumen": "PROFESSIONAL SUMMARY",
         "exp": "WORK EXPERIENCE", "edu": "EDUCATION",
         "skills": "SKILLS", "langs": "LANGUAGES", "certs": "CERTIFICATIONS",
+        "proyectos": "PROJECTS",
     },
     "pt": {
         "contacto": "CONTATO", "resumen": "RESUMO PROFISSIONAL",
         "exp": "EXPERIÊNCIA PROFISSIONAL", "edu": "EDUCAÇÃO",
         "skills": "HABILIDADES", "langs": "IDIOMAS", "certs": "CERTIFICAÇÕES",
+        "proyectos": "PROJETOS",
     },
     "fr": {
         "contacto": "COORDONNÉES", "resumen": "RÉSUMÉ PROFESSIONNEL",
         "exp": "EXPÉRIENCE PROFESSIONNELLE", "edu": "FORMATION",
         "skills": "COMPÉTENCES", "langs": "LANGUES", "certs": "CERTIFICATIONS",
+        "proyectos": "PROJETS",
     },
     "de": {
         "contacto": "KONTAKT", "resumen": "PROFIL",
         "exp": "BERUFSERFAHRUNG", "edu": "AUSBILDUNG",
         "skills": "FÄHIGKEITEN", "langs": "SPRACHEN", "certs": "ZERTIFIKATE",
+        "proyectos": "PROJEKTE",
     },
 }
 STOP = {"de", "la", "el", "los", "las", "un", "una", "que", "con", "para", "en", "por", "del", "y", "o", "the", "and", "for", "with", "you", "our"}
@@ -100,6 +105,7 @@ def build_cv(
     job: dict[str, Any] | None = None,
     language: str = "es",
     tailored: dict[str, Any] | None = None,
+    proyectos: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     job = job or {}
     lang = language if language in HEADINGS else "en"
@@ -175,6 +181,29 @@ def build_cv(
     else:
         skill_names.sort(key=lambda s: -_relevance(s, keywords))
 
+    # --- proyectos personales: solo los marcados o los relevantes a la oferta ---
+    proy_blocks: list[dict[str, Any]] = []
+    for p in sorted(
+        proyectos or [],
+        key=lambda x: (-int(bool(x.get("destacado"))), -_relevance(
+            " ".join([x.get("nombre", ""), x.get("descripcion", "")] + list(x.get("logros", []) or []) + list(x.get("skills", []) or [])), keywords
+        )),
+    ):
+        texto = " ".join([p.get("nombre", ""), p.get("descripcion", "")] + list(p.get("logros", []) or []) + list(p.get("skills", []) or []))
+        if not p.get("destacado") and _relevance(texto, keywords) == 0:
+            continue
+        proy_blocks.append({
+            "nombre": str(p.get("nombre", "")).strip(),
+            "descripcion": str(p.get("descripcion", "")).strip(),
+            "logros": [str(x).strip() for x in (p.get("logros") or []) if str(x).strip()],
+            "skills": [str(x).strip() for x in (p.get("skills") or []) if str(x).strip()],
+            "url": str(p.get("url", "")).strip(),
+            "fecha_inicio": str(p.get("fecha_inicio", "")).strip(),
+            "fecha_fin": str(p.get("fecha_fin", "")).strip(),
+            "destacado": bool(p.get("destacado")),
+        })
+    proy_blocks = proy_blocks[:5]
+
     return {
         "idioma": lang,
         "headings": h,
@@ -186,6 +215,7 @@ def build_cv(
         "educacion": edu_blocks,
         "idiomas": lang_blocks,
         "certificaciones": cert_blocks,
+        "proyectos": proy_blocks,
         "skills": skill_names,
         "keywords": sorted(keywords),
         "destacados": sorted(keywords & _tokens(" ".join(
@@ -226,6 +256,23 @@ def to_text(cv: dict[str, Any]) -> str:
             out.append(head)
             out.extend(f"- {b}" for b in e["logros"])
             out.append("")
+    proyectos = cv.get("proyectos") or []
+    if proyectos:
+        out.append(h.get("proyectos") or "PROYECTOS")
+        for p in proyectos:
+            line = p["nombre"]
+            dates = " – ".join(x for x in [p.get("fecha_inicio", ""), p.get("fecha_fin", "")] if x)
+            if dates:
+                line += f" | {dates}"
+            if p.get("url"):
+                line += f" | {p['url']}"
+            out.append(line)
+            if p.get("descripcion"):
+                out.append(f"- {p['descripcion']}")
+            if p.get("skills"):
+                out.append(f"- Tecnologías: {', '.join(p['skills'])}")
+            out.extend(f"- {b}" for b in p.get("logros", []))
+        out.append("")
     if cv["educacion"]:
         out.append(h["edu"])
         for e in cv["educacion"]:
@@ -278,6 +325,18 @@ def to_markdown(cv: dict[str, Any]) -> str:
             if dates or e["ubicacion"] or e["modalidad"]:
                 out.append(", ".join(x for x in [dates, e["ubicacion"], e["modalidad"]] if x))
             out.extend(f"- {b}" for b in e["logros"])
+    proyectos = cv.get("proyectos") or []
+    if proyectos:
+        out.append(f"\n## {h.get('proyectos') or 'PROYECTOS'}")
+        for p in proyectos:
+            dates = " – ".join(x for x in [p.get("fecha_inicio", ""), p.get("fecha_fin", "")] if x)
+            meta = " | ".join(x for x in [dates, p.get("url", "")] if x)
+            out.append(f"\n### {p['nombre']}" + (f" ({meta})" if meta else ""))
+            if p.get("descripcion"):
+                out.append(p["descripcion"])
+            if p.get("skills"):
+                out.append(f"**Tecnologías:** {', '.join(p['skills'])}")
+            out.extend(f"- {b}" for b in p.get("logros", []))
     if cv["educacion"]:
         out.append(f"\n## {h['edu']}")
         for e in cv["educacion"]:
@@ -323,6 +382,18 @@ def to_html(cv: dict[str, Any]) -> str:
             if meta:
                 parts.append(f"<p class='meta'>{meta}</p>")
             parts.append("<ul>" + "".join(f"<li>{e(b)}</li>" for b in x["logros"]) + "</ul>")
+    proyectos = cv.get("proyectos") or []
+    if proyectos:
+        parts.append(f"<h2>{e(h.get('proyectos') or 'PROYECTOS')}</h2>")
+        for p in proyectos:
+            dates = " – ".join(x for x in [p.get("fecha_inicio", ""), p.get("fecha_fin", "")] if x)
+            meta = " | ".join(x for x in [dates, p.get("url", "")] if x)
+            head = e(p["nombre"]) + (f" ({e(meta)})" if meta else "")
+            parts.append(f"<h3>{head}</h3>")
+            items = ([p["descripcion"]] if p.get("descripcion") else []) + p.get("logros", [])
+            if p.get("skills"):
+                items.append("Tecnologías: " + ", ".join(p["skills"]))
+            parts.append("<ul>" + "".join(f"<li>{e(b)}</li>" for b in items) + "</ul>")
     if cv["educacion"]:
         parts.append(f"<h2>{e(h['edu'])}</h2>")
         for x in cv["educacion"]:
@@ -379,6 +450,19 @@ def to_docx(cv: dict[str, Any], path: Path) -> Path:
             if meta:
                 doc.add_paragraph(meta)
             for b in x["logros"]:
+                doc.add_paragraph(b, style="List Bullet")
+    proyectos = cv.get("proyectos") or []
+    if proyectos:
+        heading(cv.get("headings", {}).get("proyectos") or "PROYECTOS")
+        for p in proyectos:
+            dates = " – ".join(x for x in [p.get("fecha_inicio", ""), p.get("fecha_fin", "")] if x)
+            meta = " | ".join(x for x in [dates, p.get("url", "")] if x)
+            doc.add_paragraph(p["nombre"] + (f" ({meta})" if meta else "")).runs[0].bold = True
+            if p.get("descripcion"):
+                doc.add_paragraph(p["descripcion"])
+            if p.get("skills"):
+                doc.add_paragraph("Tecnologías: " + ", ".join(p["skills"]))
+            for b in p.get("logros", []):
                 doc.add_paragraph(b, style="List Bullet")
     if cv["educacion"]:
         heading(cv["headings"]["edu"])

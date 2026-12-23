@@ -25,6 +25,19 @@ Tablas de SQLite (definidas en `app/db.py`) y significado de cada campo.
 | `skills` | Array JSON de habilidades usadas en ese cargo. |
 | `descripcion`, `orden` | Texto adicional y orden de aparición. |
 
+## `proyecto` (proyectos personales)
+
+No son experiencias laborales: se guardan aparte y se muestran en su propia sección `PROYECTOS` del CV.
+
+| Campo | Descripción |
+|---|---|
+| `nombre`, `descripcion`, `url` | Nombre, explicación breve y enlace del proyecto. |
+| `fecha_inicio`, `fecha_fin` | Periodo del proyecto (opcional). |
+| `logros` | Array JSON de logros/resultados (uno por línea en el formulario). |
+| `skills` | Array JSON de tecnologías o habilidades usadas. |
+| `destacado` | `1` = aparece siempre en el CV; `0` = solo si es relevante para la oferta. |
+| `orden` | Orden de aparición. |
+
 ## `educacion`, `idioma`, `certificacion`, `skill`
 
 Catálogos auxiliares con `titulo/nombre`, institución/emisor, fechas, nivel y `orden`. El generador reordena estos bloques por relevancia pero no cambia su contenido.
@@ -69,10 +82,13 @@ Una fila por cada CV generado, **por oferta** (historial de versiones).
 | Tabla / campo | Descripción |
 |---|---|
 | `entrevista.oferta_id` | Oferta asociada a la pregunta (0 = general). |
+| `entrevista.experiencia_id` | Experiencia indagada (al crear una experiencia o pulsar «Indagar»). |
+| `entrevista.proyecto_id` | Proyecto personal indagado (al crear un proyecto o pulsar «Indagar»). |
 | `entrevista.pregunta` / `respuesta` | Pregunta generada y respuesta libre del candidato. |
 | `marcador.texto` | Dato concreto extraído, copiado literalmente de una respuesta. |
 | `marcador.tipo` | `logro` o `skill`. |
 | `marcador.cargo_id` | Experiencia a la que se asocia en el CV (opcional). |
+| `marcador.proyecto_id` | Proyecto personal al que se asocia en el CV (opcional). |
 | `marcador.evidencia` | Frase literal de la respuesta de la que sale. |
 | `marcador.aceptado` | Si está activo y se usa en el CV. |
 

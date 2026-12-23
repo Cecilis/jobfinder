@@ -18,7 +18,11 @@ Entra en **Mi data** (`/perfil`) y completa, en este orden:
 
    Cuanto más concreto sea el logro (qué hiciste, con qué tecnología, qué resultado), más fácil será destacarlo después.
 
-4. **Habilidades, idiomas, educación y certificaciones**. El orden importa: el generador prioriza lo que coincide con la oferta.
+   Al **agregar una experiencia nueva**, la app abre automáticamente una indagación con preguntas concretas para ese cargo (qué hiciste, con qué herramientas, qué resultados medibles y qué decisiones tomaste). Puedes volver a esa indagación cuando quieras con el botón **«Indagar»** de cada cargo.
+
+4. **Proyectos personales** (pestaña **Proyectos**): no se mezclan con la experiencia laboral, pero tienen su propia sección `PROYECTOS` en el CV. Cada proyecto admite nombre, descripción, URL, fechas, logros, tecnologías y la casilla **«Destacar siempre en el CV»**. Si no está destacado, solo aparece cuando es relevante para la oferta; si lo está, aparece siempre. Al crear un proyecto también se abre su indagación automática.
+
+5. **Habilidades, idiomas, educación y certificaciones**. El orden importa: el generador prioriza lo que coincide con la oferta.
 
 > ¿Ya tienes un CV? Usa **Importar CV**. Sube un `.txt`, `.docx` o `.pdf`, revisa la vista previa y pulsa *Aplicar a mi perfil*. Luego afínalo a mano. Si reinicias la app antes de aplicar, la vista previa sigue disponible en *Vistas previas guardadas* (se conserva 30 días).
 
@@ -53,10 +57,10 @@ Cada análisis guarda además una **versión** del CV en la base de datos, asoci
 
 En **Marcadores** (o desde la oferta, *Descubrir marcadores*):
 
-1. Elige la oferta (opcional) y pulsa **Generar preguntas**. La app pregunta por proyectos, herramientas, resultados medibles y experiencia que el CV no muestra.
-2. Responde en texto libre: largo o corto, sin formato. Guarda las respuestas.
-3. Pulsa **Extraer marcadores**. La IA propone datos concretos, pero **solo se guardan los que aparecen literalmente en tus respuestas**.
-4. Acepta o descarta cada marcador. Los aceptados se incorporan al CV y al análisis de compatibilidad de esa oferta.
+1. Elige la oferta (opcional) y pulsa **Generar preguntas**. La app pregunta por proyectos, herramientas, resultados medibles y experiencia que el CV no muestra. Si entras desde **«Indagar»** en un cargo o proyecto, las preguntas se centran en ese elemento y los marcadores quedan vinculados a él.
+2. Responde en texto libre: largo o corto, sin formato. Guarda las respuestas o pulsa directamente **Extraer marcadores** (también guarda lo escrito).
+3. Pulsa **Extraer marcadores**. La IA propone datos concretos, pero **solo se guardan los que aparecen literalmente en tus respuestas**. Sin IA activa se usa un respaldo local que copia literalmente habilidades y frases de acción/cifras.
+4. Acepta o descarta cada marcador. Los aceptados se incorporan al CV y al análisis de compatibilidad de esa oferta; si están ligados a un proyecto personal, se añaden a su bloque en la sección `PROYECTOS`.
 
 Esto permite mejorar el CV sin inventar: no se añade nada que no hayas escrito tú, pero se expresa desde la perspectiva de lo que el reclutador y el ATS necesitan ver.
 

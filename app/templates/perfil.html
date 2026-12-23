@@ -34,6 +34,7 @@
 <nav class="tabs">
   <button class="tab" data-tab="personal">Personal</button>
   <button class="tab" data-tab="experiencia">Experiencia <span class="count">{{ experiencias|length }}</span></button>
+  <button class="tab" data-tab="proyectos">Proyectos <span class="count">{{ proyectos|length }}</span></button>
   <button class="tab" data-tab="educacion">Educación <span class="count">{{ educacion|length }}</span></button>
   <button class="tab" data-tab="skills">Habilidades <span class="count">{{ skills|length }}</span></button>
   <button class="tab" data-tab="idiomas">Idiomas <span class="count">{{ idiomas|length }}</span></button>
@@ -69,6 +70,7 @@
     <div class="item-head">
       <strong>{{ e.cargo or 'Sin cargo' }}{% if e.empresa %} · {{ e.empresa }}{% endif %}</strong>
       <div class="actions">
+        <a class="btn small" href="/entrevista?experiencia_id={{ e.id }}" title="Preguntas para sacar a la luz logros de este cargo">Indagar</a>
         <button class="btn small" type="submit">Guardar</button>
         <button class="btn small" type="button" data-afinar data-target="logros" data-status="status-{{ e.id }}" title="Mejora la línea donde esté el cursor">Afinar línea</button>
         <button class="btn small danger" type="submit" form="del-exp-{{ e.id }}" formmethod="post">Eliminar</button>
@@ -107,7 +109,53 @@
       <label>Logros (uno por línea) <textarea name="logros" rows="4"></textarea></label>
       <label>Habilidades (una por línea) <textarea name="skills" rows="2"></textarea></label>
       <label>Descripción <textarea name="descripcion" rows="2"></textarea></label>
-      <button class="btn primary" type="submit">Agregar</button>
+      <button class="btn primary" type="submit">Agregar y generar preguntas</button>
+    </form>
+  </details>
+</section>
+
+<section class="tab-panel" data-tab="proyectos">
+  <div class="section-line"><h2>Proyectos personales</h2><span class="muted">{{ proyectos|length }} registro(s) · no cuentan como experiencia laboral</span></div>
+  <p class="muted">Van en una sección propia del CV. Los marcados como «destacado» salen siempre; el resto, solo cuando son relevantes para la oferta.</p>
+  {% for p in proyectos %}
+  <form class="card item" method="post" action="/seccion/proyecto/guardar">
+    <input type="hidden" name="id" value="{{ p.id }}">
+    <input type="hidden" name="tab" value="{{ t }}">
+    <div class="item-head">
+      <strong>{{ p.nombre or 'Sin nombre' }}</strong>
+      <div class="actions">
+        <a class="btn small" href="/entrevista?proyecto_id={{ p.id }}" title="Preguntas para sacar a la luz detalles de este proyecto">Indagar</a>
+        <button class="btn small" type="submit">Guardar</button>
+        <button class="btn small danger" type="submit" form="del-proy-{{ p.id }}" formmethod="post">Eliminar</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>Nombre <input name="nombre" value="{{ p.nombre or '' }}"></label>
+      <label>URL <input name="url" value="{{ p.url or '' }}" placeholder="https://github.com/..."></label>
+      <label>Desde <input name="fecha_inicio" value="{{ p.fecha_inicio or '' }}" placeholder="2024-01"></label>
+      <label>Hasta <input name="fecha_fin" value="{{ p.fecha_fin or '' }}" placeholder="2024-06"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="destacado" value="1" {{ 'checked' if p.destacado }}> Destacar siempre en el CV</label>
+    <label>Descripción <span class="hint">qué es y qué problema resuelve</span><textarea name="descripcion" rows="2">{{ p.descripcion or '' }}</textarea></label>
+    <label>Logros / resultados <span class="hint">uno por línea</span><textarea name="logros" rows="3">{{ p.logros|join('\n') }}</textarea></label>
+    <label>Tecnologías / habilidades <span class="hint">una por línea</span><textarea name="skills" rows="2">{{ p.skills|join('\n') }}</textarea></label>
+  </form>
+  <form id="del-proy-{{ p.id }}" method="post" action="/seccion/proyecto/{{ p.id }}/eliminar?tab=proyectos"></form>
+  {% else %}
+  <div class="card empty">Aún no hay proyectos personales cargados.</div>
+  {% endfor %}
+  <details class="card add"><summary>Agregar proyecto personal</summary>
+    <form method="post" action="/seccion/proyecto/guardar">
+      <input type="hidden" name="tab" value="proyectos">
+      <div class="row">
+        <label>Nombre <input name="nombre"></label><label>URL <input name="url"></label>
+        <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="destacado" value="1"> Destacar siempre en el CV</label>
+      <label>Descripción <span class="hint">qué es y qué problema resuelve</span><textarea name="descripcion" rows="2"></textarea></label>
+      <label>Logros / resultados (uno por línea) <textarea name="logros" rows="3"></textarea></label>
+      <label>Tecnologías / habilidades (una por línea) <textarea name="skills" rows="2"></textarea></label>
+      <button class="btn primary" type="submit">Agregar y generar preguntas</button>
     </form>
   </details>
 </section>

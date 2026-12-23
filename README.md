@@ -6,11 +6,11 @@ Tus datos se quedan en tu máquina: SQLite en `data/jobfinder.db`, sin cuentas n
 
 ## Características
 
-- **Mi data**: perfil, experiencia, logros afinables, educación, habilidades, idiomas y certificaciones.
+- **Mi data**: perfil, experiencia con indagación automática al crear un cargo, proyectos personales en sección propia (destacados o relevantes para la oferta), logros afinables, educación, habilidades, idiomas y certificaciones.
 - **Importar CV** desde `.txt`, `.docx` o `.pdf` con vista previa antes de aplicar; usa el motor de IA si está activo y un parser local como respaldo. Las vistas previas persisten entre reinicios (30 días).
 - **Postulaciones**: alta manual o automática pegando una URL o el texto de la oferta.
 - **Campos de la oferta**: fecha/hora de publicación, detalle, cargo, requisitos, idiomas, salario publicado, salario pedido, modalidad, país, países admitidos, estado y notas.
-- **Descubrir marcadores**: preguntas dirigidas a lo que el CV no muestra; respuestas en texto libre y extracción literal de evidencias, sin inventar.
+- **Descubrir marcadores**: preguntas dirigidas a lo que el CV no muestra (también enfocadas a un cargo o proyecto); respuestas en texto libre y extracción literal de evidencias, sin inventar, con respaldo local sin IA.
 - **Compatibilidad**: score 0–100, coincidencias, requisitos no encontrados y consejos.
 - **Historial de CV por oferta**: cada análisis guarda una versión consultable, descargable y restaurable sin llamar a la IA.
 - **CV ATS** adaptado a cada oferta e idioma, en `.docx`, `.txt`, `.html` y `.md`.

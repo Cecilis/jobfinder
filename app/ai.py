@@ -712,7 +712,13 @@ def _tokens(text: str) -> set[str]:
     return {w for w in clean if len(w) > 2 and w not in STOPWORDS.get("es", set()) and w not in STOPWORDS.get("en", set())}
 
 
-def analyze_match(profile: dict[str, Any], experiencias: list[dict[str, Any]], job: dict[str, Any], skills: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def analyze_match(
+    profile: dict[str, Any],
+    experiencias: list[dict[str, Any]],
+    job: dict[str, Any],
+    skills: list[dict[str, Any]] | None = None,
+    proyectos: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Calcula compatibilidad sin inventar. Devuelve JSON con score y evidencias."""
     try:
         payload = {
@@ -727,6 +733,10 @@ def analyze_match(profile: dict[str, Any], experiencias: list[dict[str, Any]], j
                     } for e in experiencias
                 ],
                 "skills": [s.get("nombre", "") for s in (skills or [])],
+                "proyectos": [
+                    {"nombre": p.get("nombre", ""), "logros": p.get("logros", []), "skills": p.get("skills", [])}
+                    for p in (proyectos or [])
+                ],
             },
             "oferta": {
                 "titulo": job.get("titulo", ""),
@@ -752,10 +762,10 @@ def analyze_match(profile: dict[str, Any], experiencias: list[dict[str, Any]], j
         result["metodo"] = "IA"
         return result
     except Exception:
-        return _rule_analyze(profile, experiencias, job, skills or [])
+        return _rule_analyze(profile, experiencias, job, skills or [], proyectos or [])
 
 
-def _rule_analyze(profile, experiencias, job, skills) -> dict[str, Any]:
+def _rule_analyze(profile, experiencias, job, skills, proyectos=None) -> dict[str, Any]:
     job_text = " ".join([
         job.get("titulo", ""), job.get("detalle", ""),
         " ".join(job.get("requisitos", []) or []),
@@ -769,6 +779,10 @@ def _rule_analyze(profile, experiencias, job, skills) -> dict[str, Any]:
         profile_parts.extend(e.get("logros", []) or [])
         profile_parts.extend(e.get("skills", []) or [])
     profile_parts.extend(s.get("nombre", "") for s in skills)
+    for p in (proyectos or []):
+        profile_parts.append(p.get("nombre", ""))
+        profile_parts.extend(p.get("logros", []) or [])
+        profile_parts.extend(p.get("skills", []) or [])
     profile_tokens = _tokens(" ".join(profile_parts))
 
     matched = sorted(job_tokens & profile_tokens)
@@ -816,8 +830,10 @@ def generate_questions(
     skills: list[dict[str, Any]],
     job: dict[str, Any] | None = None,
     faltantes: list[str] | None = None,
+    foco: dict[str, Any] | None = None,
 ) -> list[str]:
     job = job or {}
+    foco = foco or {}
     payload = {
         "titulo": profile.get("titulo", ""),
         "resumen": profile.get("resumen", ""),
@@ -825,7 +841,27 @@ def generate_questions(
         "habilidades": [s.get("nombre", "") for s in skills],
         "oferta": {"titulo": job.get("titulo", ""), "requisitos": job.get("requisitos", []) or []},
         "faltantes_en_perfil": faltantes or [],
+        "foco": foco,
     }
+    if foco:
+        try:
+            result = _chat_json(QUESTIONS_SYSTEM, json.dumps(payload, ensure_ascii=False))
+            preguntas = [str(x).strip() for x in result.get("preguntas", []) if str(x).strip()]
+            if len(preguntas) >= 3:
+                return preguntas[:8]
+        except Exception:
+            pass
+        nombre = foco.get("nombre") or foco.get("cargo") or "ese trabajo"
+        out_foco = [
+            f"¿Qué hiciste exactamente en {nombre}? Describe una tarea concreta.",
+            f"¿Qué tecnologías o herramientas usaste en {nombre}?",
+            f"¿Qué resultado medible obtuviste en {nombre}?",
+            f"¿Qué decisiones técnicas tomaste en {nombre} y por qué?",
+            f"¿Hay algo de {nombre} que no hayas puesto en el CV y que pueda sumar?",
+        ]
+        if foco.get("descripcion"):
+            out_foco.insert(1, f"En {nombre} describiste: «{str(foco['descripcion'])[:180]}». ¿Qué logro o detalle concreto puedes añadir?")
+        return out_foco[:8]
     try:
         result = _chat_json(QUESTIONS_SYSTEM, json.dumps(payload, ensure_ascii=False))
         preguntas = [str(x).strip() for x in result.get("preguntas", []) if str(x).strip()]
@@ -846,18 +882,81 @@ def generate_questions(
 
 MARKERS_SYSTEM = SYSTEM_GROUNDING + (
     " Extrae marcadores de las respuestas del candidato. Devuelve exactamente: "
-    "{\"marcadores\":[{\"texto\":\"...\",\"tipo\":\"logro\",\"cargo_id\":0,\"evidencia\":\"...\"}]}. "
+    "{\"marcadores\":[{\"texto\":\"...\",\"tipo\":\"logro\",\"cargo_id\":0,\"proyecto_id\":0,\"evidencia\":\"...\"}]}. "
     "tipo debe ser 'logro' (acción/resultado) o 'skill' (tecnología/herramienta/competencia). "
     "texto = el dato concreto, copiado literalmente de la respuesta. "
     "evidencia = la frase exacta de la respuesta de la que sale. "
-    "cargo_id = el id del cargo relacionado, o 0. No inventes ni parafrasees."
+    "cargo_id = el id del cargo relacionado, o 0. proyecto_id = el id del proyecto relacionado, o 0. "
+    "No inventes ni parafrasees."
+)
+
+_MARKER_VERBS = (
+    "implement", "optimiz", "reduj", "lider", "cre", "diseñ", "desarroll", "migr",
+    "automatiz", "mejor", "ahorr", "integr", "constru", "gestion", "coord", "escal",
+    "refactor", "document", "analiz", "resolv", "diseñ", "lanc", "logr", "aument",
 )
 
 
-def extract_markers(answers: list[dict[str, Any]], cargos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _rule_markers(
+    answers: list[dict[str, Any]],
+    cargos: list[dict[str, Any]],
+    proyectos: list[dict[str, Any]],
+    experiencia_id: int = 0,
+    proyecto_id: int = 0,
+) -> list[dict[str, Any]]:
+    """Respaldo sin IA: solo copia literales de la respuesta, sin interpretar."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for ans in answers:
+        texto_resp = str(ans.get("respuesta", ""))
+        if not texto_resp.strip():
+            continue
+        lower = texto_resp.casefold()
+        # Habilidades del vocabulario que aparecen literalmente.
+        for skill in SKILL_VOCAB:
+            if skill.casefold() in lower and skill.casefold() not in seen:
+                for frag in re.split(r"[\n.;]+", texto_resp):
+                    if skill.casefold() in frag.casefold():
+                        ev = frag.strip(" -•*\t")
+                        if ev and skill.casefold() in ev.casefold():
+                            seen.add(skill.casefold())
+                            out.append({
+                                "texto": skill, "evidencia": ev, "tipo": "skill",
+                                "cargo_id": experiencia_id, "proyecto_id": proyecto_id,
+                            })
+                        break
+        # Frases con acción o cifra como posibles logros.
+        for frag in re.split(r"[\n.;]+", texto_resp):
+            ev = frag.strip(" -•*\t")
+            if len(ev) < 15 or len(ev) > 260:
+                continue
+            low = ev.casefold()
+            if re.search(r"\d", ev) or any(v in low for v in _MARKER_VERBS):
+                key = ev.casefold()
+                if key not in seen:
+                    seen.add(key)
+                    out.append({
+                        "texto": ev, "evidencia": ev, "tipo": "logro",
+                        "cargo_id": experiencia_id, "proyecto_id": proyecto_id,
+                    })
+            if len(out) >= 25:
+                return out
+    return out
+
+
+def extract_markers(
+    answers: list[dict[str, Any]],
+    cargos: list[dict[str, Any]],
+    proyectos: list[dict[str, Any]] | None = None,
+    experiencia_id: int = 0,
+    proyecto_id: int = 0,
+) -> list[dict[str, Any]]:
+    proyectos = proyectos or []
     try:
         result = _chat_json(MARKERS_SYSTEM, json.dumps({
             "cargos": [{"id": c.get("id"), "cargo": c.get("cargo", "")} for c in cargos],
+            "proyectos": [{"id": p.get("id"), "nombre": p.get("nombre", "")} for p in proyectos],
+            "foco": {"experiencia_id": experiencia_id, "proyecto_id": proyecto_id},
             "respuestas": answers,
         }, ensure_ascii=False))
         out: list[dict[str, Any]] = []
@@ -869,14 +968,18 @@ def extract_markers(answers: list[dict[str, Any]], cargos: list[dict[str, Any]])
             if not texto or not evidencia:
                 continue
             cargo_id = item.get("cargo_id", 0)
+            proy_id = item.get("proyecto_id", 0)
             out.append({
                 "texto": texto, "evidencia": evidencia,
                 "tipo": "skill" if str(item.get("tipo", "")).lower() in ("skill", "skills", "habilidad") else "logro",
-                "cargo_id": int(cargo_id) if str(cargo_id).isdigit() else 0,
+                "cargo_id": experiencia_id or (int(cargo_id) if str(cargo_id).isdigit() else 0),
+                "proyecto_id": proyecto_id or (int(proy_id) if str(proy_id).isdigit() else 0),
             })
-        return out
+        if out:
+            return out
     except Exception:
-        return []
+        pass
+    return _rule_markers(answers, cargos, proyectos, experiencia_id, proyecto_id)
 
 
 # ---------------------------------------------------- adaptar el CV ----

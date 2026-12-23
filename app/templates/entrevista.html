@@ -10,26 +10,44 @@
 </div>
 
 <section class="card">
-  <div class="card-head"><h2>Nueva entrevista</h2></div>
+  <div class="card-head">
+    <h2>{% if experiencia %}Indagar experiencia{% elif proyecto %}Indagar proyecto personal{% else %}Nueva entrevista{% endif %}</h2>
+    {% if experiencia or proyecto %}<a class="btn small" href="/entrevista">Ver todas las preguntas</a>{% endif %}
+  </div>
+  {% if experiencia or proyecto %}
+  <p class="muted">Foco: <strong>{{ foco_nombre }}</strong>. Las respuestas y marcadores quedarán vinculados a este {% if experiencia %}cargo{% else %}proyecto{% endif %}.</p>
+  {% endif %}
   <form method="post" action="/entrevista/generar" class="actions">
-    <label style="margin:0">Oferta (opcional)
-      <select name="oferta_id" style="width:auto;min-width:220px">
-        <option value="0">Sin oferta concreta</option>
-        {% for o in ofertas %}<option value="{{ o.id }}" {{ 'selected' if oferta and oferta.id == o.id }}>{{ o.titulo or 'Oferta ' ~ o.id }}</option>{% endfor %}
-      </select>
-    </label>
-    <button class="btn primary" type="submit">Generar preguntas</button>
+    {% if experiencia %}
+      <input type="hidden" name="experiencia_id" value="{{ experiencia.id }}">
+      <input type="hidden" name="oferta_id" value="0">
+    {% elif proyecto %}
+      <input type="hidden" name="proyecto_id" value="{{ proyecto.id }}">
+      <input type="hidden" name="oferta_id" value="0">
+    {% else %}
+      <label style="margin:0">Oferta (opcional)
+        <select name="oferta_id" style="width:auto;min-width:220px">
+          <option value="0">Sin oferta concreta</option>
+          {% for o in ofertas %}<option value="{{ o.id }}" {{ 'selected' if oferta and oferta.id == o.id }}>{{ o.titulo or 'Oferta ' ~ o.id }}</option>{% endfor %}
+        </select>
+      </label>
+      <input type="hidden" name="experiencia_id" value="0">
+      <input type="hidden" name="proyecto_id" value="0">
+    {% endif %}
+    <button class="btn primary" type="submit">{% if experiencia %}Generar preguntas para este cargo{% elif proyecto %}Generar preguntas para este proyecto{% else %}Generar preguntas{% endif %}</button>
   </form>
 </section>
 
 {% if preguntas %}
 <section class="card">
   <div class="card-head">
-    <h2>Preguntas</h2>
+    <h2>Preguntas{% if foco_nombre %} · {{ foco_nombre }}{% endif %}</h2>
     <span class="pill">{{ preguntas|selectattr('respuesta')|list|length }}/{{ preguntas|length }} respondidas</span>
   </div>
   <form method="post" action="/entrevista/guardar">
     <input type="hidden" name="oferta_id" value="{{ oferta.id if oferta else 0 }}">
+    <input type="hidden" name="experiencia_id" value="{{ experiencia.id if experiencia else 0 }}">
+    <input type="hidden" name="proyecto_id" value="{{ proyecto.id if proyecto else 0 }}">
     {% for p in preguntas %}
     <label>
       <strong>{{ loop.index }}. {{ p.pregunta }}</strong>
@@ -38,12 +56,14 @@
     {% endfor %}
     <div class="actions">
       <button class="btn primary" type="submit">Guardar respuestas</button>
-      <button class="btn" type="submit" form="extraer-form" formmethod="post">Extraer marcadores</button>
+      <button class="btn" type="submit" formaction="/entrevista/extraer" formmethod="post">Extraer marcadores</button>
     </div>
   </form>
-  <form id="extraer-form" method="post" action="/entrevista/extraer">
-    <input type="hidden" name="oferta_id" value="{{ oferta.id if oferta else 0 }}">
-  </form>
+  <p class="muted">«Extraer marcadores» guarda también lo que hayas escrito en las respuestas.</p>
+</section>
+{% else %}
+<section class="card empty">
+  {% if experiencia or proyecto %}Aún no hay preguntas para este {% if experiencia %}cargo{% else %}proyecto{% endif %}. Pulsa «Generar preguntas» para indagar.{% else %}Genera preguntas para empezar a descubrir experiencia que no está en tu CV.{% endif %}
 </section>
 {% endif %}
 
@@ -56,6 +76,7 @@
     <div class="motor-item">
       <div>
         <strong>{{ m.texto }}</strong> <span class="pill {{ 'ok' if m.aceptado else '' }}">{{ 'activo' if m.aceptado else 'descartado' }}</span>
+        {% if m.proyecto_id %}<span class="pill">Proyecto: {{ proys_map.get(m.proyecto_id, '#' ~ m.proyecto_id) }}</span>{% elif m.cargo_id %}<span class="pill">Cargo: {{ exps_map.get(m.cargo_id, '#' ~ m.cargo_id) }}</span>{% endif %}
         <div class="muted">{{ m.tipo }} · evidencia: «{{ m.evidencia }}»</div>
       </div>
       <div class="actions">

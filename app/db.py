@@ -129,11 +129,29 @@ CREATE TABLE IF NOT EXISTS cv_version (
 
 -- Preguntas de descubrimiento y respuestas del candidato.
 CREATE TABLE IF NOT EXISTS entrevista (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    oferta_id       INTEGER,
+    experiencia_id  INTEGER,
+    proyecto_id     INTEGER,
+    pregunta        TEXT NOT NULL DEFAULT '',
+    respuesta       TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Proyectos personales: no son experiencias laborales, pero pueden destacar en el CV.
+CREATE TABLE IF NOT EXISTS proyecto (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    oferta_id      INTEGER,
-    pregunta       TEXT NOT NULL DEFAULT '',
-    respuesta      TEXT NOT NULL DEFAULT '',
-    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+    nombre         TEXT NOT NULL DEFAULT '',
+    descripcion    TEXT NOT NULL DEFAULT '',
+    logros         TEXT NOT NULL DEFAULT '[]',
+    skills         TEXT NOT NULL DEFAULT '[]',
+    url            TEXT NOT NULL DEFAULT '',
+    fecha_inicio   TEXT NOT NULL DEFAULT '',
+    fecha_fin      TEXT NOT NULL DEFAULT '',
+    destacado      INTEGER NOT NULL DEFAULT 0,
+    orden          INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Marcadores literales extraídos de las respuestas.
@@ -144,6 +162,7 @@ CREATE TABLE IF NOT EXISTS marcador (
     texto          TEXT NOT NULL DEFAULT '',
     tipo           TEXT NOT NULL DEFAULT 'logro',
     cargo_id       INTEGER,
+    proyecto_id    INTEGER,
     evidencia      TEXT NOT NULL DEFAULT '',
     aceptado       INTEGER NOT NULL DEFAULT 1,
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
@@ -153,6 +172,7 @@ CREATE TABLE IF NOT EXISTS marcador (
 # Tablas donde se guardan listas como JSON.
 JSON_FIELDS: dict[str, tuple[str, ...]] = {
     "experiencia": ("logros", "skills"),
+    "proyecto": ("logros", "skills"),
     "oferta": ("requisitos", "idiomas", "paises_admitidos", "analisis"),
 }
 
@@ -181,6 +201,15 @@ def db() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with db() as conn:
         conn.executescript(SCHEMA)
+        # Migraciones ligeras para bases creadas antes de estas columnas.
+        for tabla, columnas in {
+            "entrevista": ["experiencia_id", "proyecto_id"],
+            "marcador": ["proyecto_id"],
+        }.items():
+            existing = [r[1] for r in conn.execute(f"PRAGMA table_info({tabla})").fetchall()]
+            for col in columnas:
+                if col not in existing:
+                    conn.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} INTEGER")
         conn.execute(
             "INSERT OR IGNORE INTO profile (id) VALUES (1)"
         )
