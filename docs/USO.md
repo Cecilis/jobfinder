@@ -26,8 +26,8 @@ Entra en **Mi data** (`/perfil`) y completa, en este orden:
 
 > ¿Ya tienes un CV? Usa **Importar CV**. Sube un `.txt`, `.docx` o `.pdf`, revisa la vista previa y elige cómo aplicarlo:
 >
-> - **Complementar**: conserva tu data actual, agrega los registros nuevos y completa campos vacíos o logros/habilidades que falten en registros repetidos.
-> - **Reemplazar**: sustituye solo las secciones que el CV importado trae con datos (perfil, experiencia, educación…). Las secciones que el CV no trae se conservan, junto con tus proyectos personales, ofertas y versiones de CV. Si se reemplazan experiencias, también se borran las preguntas y marcadores ligados a las experiencias anteriores. Pide confirmación antes de aplicar.
+> - **Complementar**: conserva tu data actual, agrega los registros nuevos y completa campos vacíos o logros/habilidades que falten en registros repetidos. También añade los proyectos personales que detecte el CV.
+> - **Reemplazar**: sustituye solo las secciones que el CV importado trae con datos (perfil, experiencia, proyectos, educación…). Las secciones que el CV no trae se conservan, junto con tus ofertas y versiones de CV. Si se reemplazan experiencias o proyectos, también se borran las preguntas y marcadores ligados a los anteriores. Pide confirmación antes de aplicar.
 >
 > Luego afínalo a mano. Si reinicias la app antes de aplicar, la vista previa sigue disponible en *Vistas previas guardadas* (se conserva 30 días) y desde ahí también puedes elegir entre complementar o reemplazar.
 

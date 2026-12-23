@@ -505,12 +505,16 @@ CV_PARSE_SYSTEM = SYSTEM_GROUNDING + (
     "\"linkedin\":\"\",\"github\":\"\",\"web\":\"\",\"titulo\":\"\",\"resumen\":\"\"},"
     "\"experiencias\":[{\"cargo\":\"\",\"empresa\":\"\",\"ubicacion\":\"\",\"modalidad\":\"\","
     "\"fecha_inicio\":\"\",\"fecha_fin\":\"\",\"actual\":false,\"logros\":[],\"skills\":[],\"descripcion\":\"\"}],"
+    "\"proyectos\":[{\"nombre\":\"\",\"descripcion\":\"\",\"url\":\"\",\"fecha_inicio\":\"\",\"fecha_fin\":\"\","
+    "\"logros\":[],\"skills\":[],\"destacado\":false}],"
     "\"educacion\":[{\"titulo\":\"\",\"institucion\":\"\",\"fecha_inicio\":\"\",\"fecha_fin\":\"\",\"descripcion\":\"\"}],"
     "\"idiomas\":[{\"nombre\":\"\",\"nivel\":\"\",\"descripcion\":\"\"}],"
     "\"certificaciones\":[{\"nombre\":\"\",\"emisor\":\"\",\"fecha\":\"\",\"url\":\"\"}],"
     "\"skills\":[{\"nombre\":\"\",\"categoria\":\"\",\"nivel\":\"\"}]}. "
     "Cada logro va en un elemento separado, con el texto literal del CV. "
     "Separa cargo, empresa, modalidad y país aunque estén en la misma línea. "
+    "Incluye los proyectos personales en 'proyectos' (no los mezcles con 'experiencias'); "
+    "si el CV no trae proyectos, devuelve 'proyectos': []. "
     "No resumas, no agrupes cargos distintos y no inventes datos: si algo no aparece, deja el campo vacío."
 )
 

@@ -18,6 +18,10 @@ from .ai import LANG_NAMES, SKILL_VOCAB
 
 SECTION_HEADERS = {
     "experiencia": ["experiencia", "experiencia laboral", "experiencia profesional", "work experience", "employment", "career"],
+    "proyectos": [
+        "proyectos", "proyectos personales", "proyectos técnicos", "proyectos tecnicos",
+        "projects", "personal projects", "technical projects", "side projects", "portafolio", "portfolio",
+    ],
     "educacion": ["educación", "educacion", "formación", "formacion", "education", "academic"],
     "skills": ["habilidades", "competencias", "skills", "technical skills", "tecnologías", "tecnologias"],
     "idiomas": ["idiomas", "languages", "idioma"],
@@ -95,6 +99,8 @@ def parse_cv_ai(text: str) -> dict[str, Any]:
                 row[key] = [as_str(x) for x in as_list(item.get(key, [])) if as_str(x)]
             if "actual" in item:
                 row["actual"] = 1 if item["actual"] in (True, 1, "1", "true", "True", "sí", "si") else 0
+            if "destacado" in item:
+                row["destacado"] = 1 if item["destacado"] in (True, 1, "1", "true", "True", "sí", "si") else 0
             out.append(row)
         for i, row in enumerate(out):
             row["orden"] = i
@@ -107,6 +113,11 @@ def parse_cv_ai(text: str) -> dict[str, Any]:
         "experiencias": normalize(
             raw.get("experiencias"),
             ("cargo", "empresa", "ubicacion", "modalidad", "fecha_inicio", "fecha_fin", "descripcion"),
+            ("logros", "skills"),
+        ),
+        "proyectos": normalize(
+            raw.get("proyectos") or raw.get("proyecto"),
+            ("nombre", "descripcion", "url", "fecha_inicio", "fecha_fin"),
             ("logros", "skills"),
         ),
         "educacion": normalize(raw.get("educacion"), ("titulo", "institucion", "fecha_inicio", "fecha_fin", "descripcion")),
@@ -125,7 +136,7 @@ def parse_cv(text: str) -> dict[str, Any]:
     lines = [ln.strip() for ln in text.splitlines()]
     non_empty = [ln for ln in lines if ln]
     result: dict[str, Any] = {
-        "profile": {}, "experiencias": [], "educacion": [], "idiomas": [],
+        "profile": {}, "experiencias": [], "proyectos": [], "educacion": [], "idiomas": [],
         "certificaciones": [], "skills": [], "texto": text, "metodo": "reglas",
     }
 
@@ -170,6 +181,8 @@ def parse_cv(text: str) -> dict[str, Any]:
         profile["resumen"] = " ".join(x.strip() for x in sections["resumen"] if x.strip())[:1200]
     if "experiencia" in sections:
         result["experiencias"] = _split_experience(sections["experiencia"])
+    if "proyectos" in sections:
+        result["proyectos"] = _split_projects(sections["proyectos"])
     if "educacion" in sections:
         result["educacion"] = _split_simple(sections["educacion"], "titulo", "institucion")
     if "idiomas" in sections:
@@ -191,6 +204,8 @@ def parse_cv(text: str) -> dict[str, Any]:
         found = [s.strip(" •-*–") for s in sections.get("skills", []) if s.strip()][:25]
     for exp in result["experiencias"]:
         found.extend(exp.get("skills", []))
+    for proj in result.get("proyectos", []):
+        found.extend(proj.get("skills", []))
     result["skills"] = [
         {"nombre": s, "categoria": "", "nivel": ""}
         for s in _dedupe(found) if s.lower() != "ia"
@@ -198,12 +213,21 @@ def parse_cv(text: str) -> dict[str, Any]:
     for i, exp in enumerate(result["experiencias"]):
         exp["skills"] = _dedupe(exp.get("skills", []))[:25]
         exp["orden"] = i
+    for i, proj in enumerate(result.get("proyectos", [])):
+        proj["skills"] = _dedupe(proj.get("skills", []))[:25]
+        proj["orden"] = i
     return result
 
 
 def _match_header(line: str) -> str | None:
-    clean = line.strip().strip(":").lower()
-    if not clean or len(clean) > 45:
+    raw = line.strip()
+    if not raw or len(raw) > 45:
+        return None
+    # Una línea tipo «Tecnologías: Python, SQL» es contenido, no un encabezado.
+    if ":" in raw.rstrip(":"):
+        return None
+    clean = raw.strip(":").strip().lower()
+    if not clean:
         return None
     for key, variants in SECTION_HEADERS.items():
         if any(clean == v or clean.startswith(v) for v in variants):
@@ -333,6 +357,113 @@ def _split_experience(lines: list[str]) -> list[dict[str, Any]]:
     return result
 
 
+def _project_info(line: str) -> dict[str, Any]:
+    raw = line.strip()
+    url = ""
+    m = re.search(r"https?://\S+|(?:www\.)?(?:github|gitlab)\.com/\S+", raw, re.IGNORECASE)
+    if m:
+        url = m.group(0).rstrip(".,);]")
+        raw = raw.replace(m.group(0), "").strip(" -–—|(),")
+    parts = [p.strip() for p in re.split(r"\s*[|—–]\s*", raw) if p.strip()]
+    return {
+        "nombre": (parts[0] if parts else raw)[:120],
+        "descripcion": (" ".join(parts[1:]) if len(parts) > 1 else "")[:600],
+        "url": url[:300],
+        "fecha_inicio": "", "fecha_fin": "",
+        "logros": [], "skills": [], "destacado": 0,
+    }
+
+
+def _split_projects(lines: list[str]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    last_bullet = False
+    after_blank = False
+    tech_re = re.compile(r"^(tecnolog|tech|stack|habilidades|skills|herramientas)", re.IGNORECASE)
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            last_bullet = False
+            after_blank = True
+            continue
+        bullet = re.match(r"^(?:[•\u2022\-*]\s+|o\s+)(.*)$", line)
+        if bullet:
+            content = bullet.group(1).strip()
+            last_bullet = True
+            after_blank = False
+            if current is None:
+                current = _project_info(content)
+                continue
+            if tech_re.match(content):
+                tail = content.split(":", 1)[1] if ":" in content else re.sub(
+                    r"^(tecnolog\w*|tech\w*|stack|habilidades|skills|herramientas)\s*",
+                    "", content, flags=re.IGNORECASE,
+                )
+                current["skills"].extend(
+                    s.strip() for s in re.split(r"[,|/]", tail) if s.strip()
+                )
+                continue
+            current["logros"].append(content)
+            continue
+        if current is not None and tech_re.match(line):
+            tail = line.split(":", 1)[1] if ":" in line else re.sub(
+                r"^(tecnolog\w*|tech\w*|stack|habilidades|skills|herramientas)\s*",
+                "", line, flags=re.IGNORECASE,
+            )
+            current["skills"].extend(
+                s.strip() for s in re.split(r"[,|/]", tail) if s.strip()
+            )
+            last_bullet = False
+            after_blank = False
+            continue
+        if _is_date_line(line) and current is not None:
+            inicio, fin, _ = _split_dates(line)
+            current["fecha_inicio"] = inicio or current["fecha_inicio"]
+            current["fecha_fin"] = fin or current["fecha_fin"]
+            last_bullet = False
+            after_blank = False
+            continue
+        tiene_contenido = bool(current) and any(
+            current.get(k) for k in ("descripcion", "url", "logros", "skills")
+        )
+        is_header = (
+            current is None
+            or _is_entry_header(line)
+            or bool(re.search(r"https?://|github\.com|gitlab\.com", line, re.IGNORECASE))
+            or (last_bullet and len(line) <= 110 and not line.endswith("."))
+            or (after_blank and tiene_contenido and len(line) <= 110 and not line.endswith("."))
+            or (
+                tiene_contenido and len(line) <= 90 and not line.endswith(".")
+                and line[0].isupper()
+                and not re.match(r"^(descrip|logr|incluye|permite|cuenta|esta|este)\b", line, re.IGNORECASE)
+            )
+        )
+        if is_header:
+            if current is not None:
+                out.append(current)
+            current = _project_info(line)
+            last_bullet = False
+            after_blank = False
+            continue
+        if current is not None:
+            if current["logros"]:
+                current["logros"][-1] += " " + line
+            else:
+                current["descripcion"] = (current["descripcion"] + " " + line).strip()
+        last_bullet = False
+        after_blank = False
+    if current is not None:
+        out.append(current)
+    result: list[dict[str, Any]] = []
+    for item in out[:12]:
+        item["logros"] = [x.strip() for x in item["logros"] if len(x.strip()) > 3][:20]
+        item["skills"] = _dedupe(item["skills"])[:25]
+        result.append(item)
+    for i, item in enumerate(result):
+        item["orden"] = i
+    return result
+
+
 def _split_simple(lines: list[str], first: str, second: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
@@ -366,7 +497,7 @@ def _split_simple(lines: list[str], first: str, second: str) -> list[dict[str, A
 def _dedupe(items: list[str]) -> list[str]:
     kept: list[str] = []
     for raw in items:
-        value = str(raw).strip(" .,;")
+        value = str(raw).strip().rstrip(".,;")
         if not value:
             continue
         key = value.casefold()

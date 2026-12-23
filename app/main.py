@@ -45,6 +45,7 @@ def _pendientes() -> list[dict[str, Any]]:
             "id": row["id"], "creado": row["created_at"],
             "nombre": perfil.get("nombre", ""),
             "experiencias": len(data.get("experiencias") or []),
+            "proyectos": len(data.get("proyectos") or []),
             "metodo": data.get("metodo", "reglas"),
         })
     return out
@@ -217,7 +218,7 @@ def seccion_eliminar(table: str, item_id: int, tab: str = "personal"):
 
 PROFILE_KEYS = ["nombre", "email", "telefono", "ubicacion", "linkedin", "github", "web", "titulo", "resumen"]
 IMPORT_MAP = [
-    ("experiencias", "experiencia"), ("educacion", "educacion"),
+    ("experiencias", "experiencia"), ("proyectos", "proyecto"), ("educacion", "educacion"),
     ("idiomas", "idioma"), ("certificaciones", "certificacion"), ("skills", "skill"),
 ]
 
@@ -327,6 +328,14 @@ def _importar_reemplazar(data: dict[str, Any]) -> None:
                     db.delete("marcador", m["id"])
             for p in db.get_all("entrevista"):
                 if p.get("experiencia_id") in old_ids:
+                    db.delete("entrevista", p["id"])
+        elif table == "proyecto":
+            old_ids = {row["id"] for row in db.get_all("proyecto")}
+            for m in db.get_all("marcador"):
+                if m.get("proyecto_id") in old_ids:
+                    db.delete("marcador", m["id"])
+            for p in db.get_all("entrevista"):
+                if p.get("proyecto_id") in old_ids:
                     db.delete("entrevista", p["id"])
         for row in db.get_all(table):
             db.delete(table, row["id"])

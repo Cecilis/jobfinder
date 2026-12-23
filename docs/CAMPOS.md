@@ -99,5 +99,5 @@ Guarda el resultado de un CV subido mientras se muestra la vista previa. **Persi
 | Campo | Descripción |
 |---|---|
 | `id` | Identificador de la vista previa (está en la URL `/importar/<id>`). |
-| `data` | JSON con el resultado estructurado del CV. |
+| `data` | JSON con el resultado estructurado del CV: `profile`, `experiencias`, `proyectos`, `educacion`, `idiomas`, `certificaciones`, `skills` y `metodo`. |
 | `created_at` | Fecha de creación; se usa para la limpieza a los 30 días. |

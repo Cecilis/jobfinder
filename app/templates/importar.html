@@ -23,7 +23,7 @@
     <div class="motor-item">
       <div>
         <strong>{{ p.nombre or 'Sin nombre' }}</strong> <span class="muted">{{ p.creado }}</span>
-        <div class="muted">{{ p.experiencias }} experiencias · {{ p.metodo }}</div>
+        <div class="muted">{{ p.experiencias }} experiencias · {{ p.proyectos }} proyectos · {{ p.metodo }}</div>
       </div>
       <div class="actions">
         <a class="btn small" href="/importar/{{ p.id }}">Ver</a>
@@ -63,7 +63,7 @@
     </div>
     <div class="import-mode">
       <strong>Reemplazar</strong>
-      <p class="muted">Sustituye solo las secciones que este CV trae con datos (perfil, experiencia, educación…). Conserva las secciones que el CV no trae, tus proyectos, ofertas y versiones. También borra preguntas y marcadores ligados a las experiencias reemplazadas.</p>
+      <p class="muted">Sustituye solo las secciones que este CV trae con datos (perfil, experiencia, proyectos, educación…). Conserva las secciones que el CV no trae, tus ofertas y versiones. También borra preguntas y marcadores ligados a las experiencias o proyectos reemplazados.</p>
       <form method="post" action="/importar/{{ import_id }}/aplicar" onsubmit="return confirm('¿Reemplazar tu data actual por las secciones de este CV? No se puede deshacer.')">
         <input type="hidden" name="modo" value="reemplazar">
         <button class="btn danger" type="submit">Aplicar reemplazando</button>
@@ -85,6 +85,14 @@
         <p><strong>{{ e.cargo }}</strong> <span class="muted">{{ e.fecha_inicio }} {{ e.fecha_fin }}</span></p>
         <ul>{% for l in e.logros %}<li>{{ l }}</li>{% endfor %}</ul>
       {% endfor %}
+      {% if resultado.proyectos %}
+      <h3>Proyectos personales ({{ resultado.proyectos|length }})</h3>
+      {% for p in resultado.proyectos %}
+        <p><strong>{{ p.nombre }}</strong> <span class="muted">{{ p.fecha_inicio }} {{ p.fecha_fin }} {{ p.url }}</span></p>
+        {% if p.descripcion %}<p class="muted">{{ p.descripcion }}</p>{% endif %}
+        <ul>{% for l in p.logros %}<li>{{ l }}</li>{% endfor %}</ul>
+      {% endfor %}
+      {% endif %}
     </div>
     <div>
       <h3>Habilidades</h3><p>{{ resultado.skills|map(attribute='nombre')|join(', ') or '—' }}</p>
