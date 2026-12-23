@@ -4,6 +4,46 @@
 const flash = document.querySelector('.flash');
 if (flash) setTimeout(() => flash.classList.add('hide'), 4500);
 
+// Al enviar un formulario: bloquea los botones de esa acción y muestra un loader.
+(function submitLoader() {
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (event.defaultPrevented) return;
+    if (form.dataset.submitting === '1') {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.submitting = '1';
+    form.classList.add('is-submitting');
+    form.setAttribute('aria-busy', 'true');
+    const submitter = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]').forEach((btn) => {
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+    });
+    if (submitter) {
+      submitter.classList.add('loading');
+      submitter.classList.remove('is-busy');
+      submitter.setAttribute('aria-disabled', 'true');
+    }
+  });
+
+  // Si el usuario vuelve con el botón "Atrás" desde la caché, restablece la UI.
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form.is-submitting').forEach((form) => {
+      delete form.dataset.submitting;
+      form.classList.remove('is-submitting');
+      form.removeAttribute('aria-busy');
+      form.querySelectorAll('button, input[type="submit"]').forEach((btn) => {
+        btn.disabled = false;
+        btn.classList.remove('is-busy', 'loading');
+        btn.removeAttribute('aria-disabled');
+      });
+    });
+  });
+})();
+
 // Pestañas de "Mi data": el estado vive en ?tab= para sobrevivir a recargas.
 (function tabs() {
   const botones = document.querySelectorAll('.tab');
@@ -67,6 +107,7 @@ document.addEventListener('click', async (event) => {
     return;
   }
   btn.disabled = true;
+  btn.classList.add('loading');
   if (status) status.textContent = 'Afinando...';
   try {
     const res = await fetch('/api/afinar', {
@@ -82,4 +123,5 @@ document.addEventListener('click', async (event) => {
     if (status) status.textContent = 'Error: ' + e.message;
   }
   btn.disabled = false;
+  btn.classList.remove('loading');
 });

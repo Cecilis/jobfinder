@@ -83,6 +83,15 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft)
 .btn.icon { padding: 4px 7px; font-size: 11px; }
 .btn.danger { color: var(--danger); border-color: #fecaca; }
 .btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+.btn:disabled, .btn.is-busy { opacity: .6; cursor: progress; }
+.btn.loading { opacity: .8; cursor: progress; pointer-events: none; }
+.btn.loading::before {
+  content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  vertical-align: -1px; animation: jf-spin .7s linear infinite;
+}
+@keyframes jf-spin { to { transform: rotate(360deg); } }
+form.is-submitting { cursor: progress; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 
 /* Avisos */
@@ -177,9 +186,13 @@ tbody tr:hover { background: #fafaff; }
 .motor-item .actions { margin: 0; }
 fieldset { border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; margin: 10px 0; }
 legend { font-weight: 700; font-size: 11px; padding: 0 5px; color: var(--muted); }
+.import-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.import-mode { border: 1px solid var(--line); border-radius: 7px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.import-mode p { margin: 0; }
+.import-mode form { margin-top: auto; }
 
 @media (max-width: 900px) {
-  .detail-grid, .form-grid { grid-template-columns: 1fr; }
+  .detail-grid, .form-grid, .import-modes { grid-template-columns: 1fr; }
   .form-grid > .card:first-child { position: static; }
   .row { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
   .topbar { padding: 0 10px; gap: 9px; }

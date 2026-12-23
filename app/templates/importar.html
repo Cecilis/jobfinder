@@ -27,7 +27,14 @@
       </div>
       <div class="actions">
         <a class="btn small" href="/importar/{{ p.id }}">Ver</a>
-        <form method="post" action="/importar/{{ p.id }}/aplicar"><button class="btn small primary" type="submit">Aplicar</button></form>
+        <form method="post" action="/importar/{{ p.id }}/aplicar">
+          <input type="hidden" name="modo" value="complementar">
+          <button class="btn small primary" type="submit" title="Mantiene tu data y añade lo nuevo">Complementar</button>
+        </form>
+        <form method="post" action="/importar/{{ p.id }}/aplicar" onsubmit="return confirm('¿Reemplazar tu data actual por las secciones de este CV? No se puede deshacer.')">
+          <input type="hidden" name="modo" value="reemplazar">
+          <button class="btn small danger" type="submit" title="Sustituye las secciones que trae este CV">Reemplazar</button>
+        </form>
         <form method="post" action="/importar/{{ p.id }}/descartar" onsubmit="return confirm('¿Descartar esta vista previa?')"><button class="btn small danger" type="submit">Descartar</button></form>
       </div>
     </div>
@@ -40,12 +47,35 @@
 <section class="card">
   <div class="card-head">
     <h2>Vista previa</h2>
-    <div class="actions">
-      <span class="pill {{ 'ok' if metodo == 'IA' }}">{{ 'Extraído con ' + ia.active if metodo == 'IA' else 'Parser local (sin IA)' }}</span>
-      <form method="post" action="/importar/{{ import_id }}/aplicar"><button class="btn primary" type="submit">Aplicar a mi perfil</button></form>
+    <span class="pill {{ 'ok' if metodo == 'IA' }}">{{ 'Extraído con ' + ia.active if metodo == 'IA' else 'Parser local (sin IA)' }}</span>
+  </div>
+  <p class="muted">Nada se inventa: se aplica tal como aparece en la vista previa.</p>
+  {% if tiene_datos %}
+  <p class="muted">Ya tienes: {{ existentes.perfil }} campos de perfil, {{ existentes.experiencia }} experiencias, {{ existentes.educacion }} estudios, {{ existentes.skill }} habilidades, {{ existentes.idioma }} idiomas y {{ existentes.certificacion }} certificaciones. Elige cómo aplicar este CV:</p>
+  <div class="import-modes">
+    <div class="import-mode">
+      <strong>Complementar</strong>
+      <p class="muted">Mantiene tu data actual. Agrega los registros nuevos y completa campos vacíos o logros que falten en registros repetidos.</p>
+      <form method="post" action="/importar/{{ import_id }}/aplicar">
+        <input type="hidden" name="modo" value="complementar">
+        <button class="btn primary" type="submit">Aplicar complementando</button>
+      </form>
+    </div>
+    <div class="import-mode">
+      <strong>Reemplazar</strong>
+      <p class="muted">Sustituye solo las secciones que este CV trae con datos (perfil, experiencia, educación…). Conserva las secciones que el CV no trae, tus proyectos, ofertas y versiones. También borra preguntas y marcadores ligados a las experiencias reemplazadas.</p>
+      <form method="post" action="/importar/{{ import_id }}/aplicar" onsubmit="return confirm('¿Reemplazar tu data actual por las secciones de este CV? No se puede deshacer.')">
+        <input type="hidden" name="modo" value="reemplazar">
+        <button class="btn danger" type="submit">Aplicar reemplazando</button>
+      </form>
     </div>
   </div>
-  <p class="muted">Se agregará solo lo que no esté repetido. Nada se inventa.</p>
+  {% else %}
+  <form method="post" action="/importar/{{ import_id }}/aplicar" class="actions">
+    <input type="hidden" name="modo" value="complementar">
+    <button class="btn primary" type="submit">Aplicar a mi perfil</button>
+  </form>
+  {% endif %}
   <div class="detail-grid">
     <div>
       <h3>Perfil</h3>

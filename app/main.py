@@ -8,7 +8,7 @@ from urllib.parse import quote, urlencode
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request, UploadFile, File
+from fastapi import FastAPI, Form, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -215,6 +215,127 @@ def seccion_eliminar(table: str, item_id: int, tab: str = "personal"):
 
 # ------------------------------------------------------------ importar CV ----
 
+PROFILE_KEYS = ["nombre", "email", "telefono", "ubicacion", "linkedin", "github", "web", "titulo", "resumen"]
+IMPORT_MAP = [
+    ("experiencias", "experiencia"), ("educacion", "educacion"),
+    ("idiomas", "idioma"), ("certificaciones", "certificacion"), ("skills", "skill"),
+]
+
+
+def _import_counts() -> dict[str, int]:
+    perfil = db.get_profile()
+    return {
+        "perfil": sum(1 for k in PROFILE_KEYS if str(perfil.get(k) or "").strip()),
+        "experiencia": len(db.get_all("experiencia")),
+        "educacion": len(db.get_all("educacion")),
+        "idioma": len(db.get_all("idioma")),
+        "certificacion": len(db.get_all("certificacion")),
+        "skill": len(db.get_all("skill")),
+    }
+
+
+def _import_preview_extra() -> dict[str, Any]:
+    counts = _import_counts()
+    return {"existentes": counts, "tiene_datos": any(counts.values())}
+
+
+def _import_item_key(table: str, item: dict[str, Any]) -> str:
+    return str(item.get("cargo") or item.get("titulo") or item.get("nombre") or "").strip().lower()
+
+
+def _import_item_values(table: str, item: dict[str, Any]) -> dict[str, Any]:
+    spec = SECCIONES[table]
+    values: dict[str, Any] = {}
+    for f in spec["fields"]:
+        if f in item:
+            values[f] = item.get(f, "") or ""
+    for f in spec["lists"]:
+        values[f] = [str(x).strip() for x in (item.get(f) or []) if str(x).strip()]
+    for f in spec.get("bools", []):
+        if f in item:
+            values[f] = 1 if item.get(f) else 0
+    return values
+
+
+def _importar_complementar(data: dict[str, Any]) -> None:
+    """Mantiene lo existente, agrega lo nuevo y completa lo que falte."""
+    perfil = data.get("profile") or {}
+    actual = db.get_profile()
+    merged = {
+        k: (str(actual.get(k) or "").strip() or str(perfil.get(k) or "").strip())
+        for k in PROFILE_KEYS
+    }
+    db.update_profile(merged)
+    for src, table in IMPORT_MAP:
+        spec = SECCIONES[table]
+        by_key: dict[str, dict[str, Any]] = {}
+        for row in db.get_all(table):
+            key = _import_item_key(table, row)
+            if key and key not in by_key:
+                by_key[key] = row
+        for item in data.get(src) or []:
+            key = _import_item_key(table, item)
+            if not key:
+                continue
+            values = _import_item_values(table, item)
+            if key in by_key:
+                existing = by_key[key]
+                update: dict[str, Any] = {}
+                for f in spec["fields"]:
+                    if (
+                        f in values
+                        and not str(existing.get(f) or "").strip()
+                        and str(values[f]).strip()
+                    ):
+                        update[f] = values[f]
+                for f in spec["lists"]:
+                    cur = [str(x) for x in (existing.get(f) or [])]
+                    seen = {x.strip().casefold() for x in cur}
+                    nuevos = [x for x in values[f] if x.casefold() not in seen]
+                    if nuevos:
+                        update[f] = cur + nuevos
+                for f in spec.get("bools", []):
+                    if values.get(f) and not existing.get(f):
+                        update[f] = 1
+                if update:
+                    db.update(table, existing["id"], update)
+                    by_key[key] = db.get_one(table, existing["id"]) or existing
+            else:
+                values["orden"] = len(db.get_all(table)) + 1
+                new_id = db.insert(table, values)
+                by_key[key] = db.get_one(table, new_id) or {"id": new_id}
+
+
+def _importar_reemplazar(data: dict[str, Any]) -> None:
+    """Sustituye solo las secciones que el CV importado trae con datos."""
+    perfil = data.get("profile") or {}
+    actual = db.get_profile()
+    nuevo_perfil = {}
+    for k in PROFILE_KEYS:
+        pv = str(perfil.get(k) or "").strip()
+        nuevo_perfil[k] = pv or str(actual.get(k) or "").strip()
+    db.update_profile(nuevo_perfil)
+    for src, table in IMPORT_MAP:
+        items = [it for it in (data.get(src) or []) if _import_item_key(table, it)]
+        if not items:
+            # El CV no trae esta sección: se conserva la que ya había.
+            continue
+        if table == "experiencia":
+            old_ids = {row["id"] for row in db.get_all("experiencia")}
+            for m in db.get_all("marcador"):
+                if m.get("cargo_id") in old_ids:
+                    db.delete("marcador", m["id"])
+            for p in db.get_all("entrevista"):
+                if p.get("experiencia_id") in old_ids:
+                    db.delete("entrevista", p["id"])
+        for row in db.get_all(table):
+            db.delete(table, row["id"])
+        for i, item in enumerate(items, start=1):
+            values = _import_item_values(table, item)
+            values["orden"] = i
+            db.insert(table, values)
+
+
 @app.get("/importar", response_class=HTMLResponse)
 def importar(request: Request, ok: str = "", error: str = ""):
     return templates.TemplateResponse(request, "importar.html", ctx(
@@ -232,7 +353,8 @@ def importar_ver(request: Request, import_id: str):
         return RedirectResponse("/importar?error=Vista+previa+da%C3%B1ada", status_code=303)
     return templates.TemplateResponse(request, "importar.html", ctx(
         request, active="perfil", resultado=data, import_id=import_id,
-        metodo=data.get("metodo", "reglas"), pendientes=_pendientes()))
+        metodo=data.get("metodo", "reglas"), pendientes=_pendientes(),
+        **_import_preview_extra()))
 
 
 @app.post("/importar", response_class=HTMLResponse)
@@ -265,11 +387,12 @@ async def importar_archivo(request: Request, archivo: UploadFile = File(...)):
     db.insert("importacion", {"id": import_id, "data": json.dumps(data, ensure_ascii=False)})
     return templates.TemplateResponse(request, "importar.html", ctx(
         request, active="perfil", resultado=data, import_id=import_id,
-        metodo=data.get("metodo", "reglas"), pendientes=_pendientes()))
+        metodo=data.get("metodo", "reglas"), pendientes=_pendientes(),
+        **_import_preview_extra()))
 
 
 @app.post("/importar/{import_id}/aplicar")
-def importar_aplicar(import_id: str):
+def importar_aplicar(import_id: str, modo: str = Form("complementar")):
     fila = db.get_one("importacion", import_id)
     if not fila:
         return RedirectResponse("/importar?error=La+vista+previa+ya+no+existe", status_code=303)
@@ -278,33 +401,14 @@ def importar_aplicar(import_id: str):
     except (ValueError, TypeError):
         db.delete("importacion", import_id)
         return RedirectResponse("/importar?error=Vista+previa+da%C3%B1ada", status_code=303)
-    perfil = data.get("profile", {})
-    actual = db.get_profile()
-    merged = {k: (actual.get(k) or perfil.get(k, "")) for k in
-              ["nombre", "email", "telefono", "ubicacion", "linkedin", "github", "web", "titulo", "resumen"]}
-    db.update_profile(merged)
-
-    existing = {
-        "experiencia": {e.get("cargo", "").lower() for e in db.get_all("experiencia")},
-        "educacion": {e.get("titulo", "").lower() for e in db.get_all("educacion")},
-        "idioma": {e.get("nombre", "").lower() for e in db.get_all("idioma")},
-        "certificacion": {e.get("nombre", "").lower() for e in db.get_all("certificacion")},
-        "skill": {e.get("nombre", "").lower() for e in db.get_all("skill")},
-    }
-    mapping = [
-        ("experiencias", "experiencia"), ("educacion", "educacion"),
-        ("idiomas", "idioma"), ("certificaciones", "certificacion"), ("skills", "skill"),
-    ]
-    for src, table in mapping:
-        for item in data.get(src, []) or []:
-            key = str(item.get("cargo") or item.get("titulo") or item.get("nombre") or "").lower()
-            if key and key not in existing[table]:
-                values = {k: v for k, v in item.items() if k in SECCIONES[table]["fields"] or k in SECCIONES[table]["lists"]}
-                values["orden"] = len(db.get_all(table)) + 1
-                db.insert(table, values)
-                existing[table].add(key)
+    if modo == "reemplazar":
+        _importar_reemplazar(data)
+        msg = "CV+importado+en+modo+reemplazo"
+    else:
+        _importar_complementar(data)
+        msg = "CV+importado+en+modo+complemento"
     db.delete("importacion", import_id)
-    return RedirectResponse("/perfil?ok=Datos+del+CV+importados.+Rev%C3%ADsalos+y+af%C3%ADnalos", status_code=303)
+    return RedirectResponse(f"/perfil?ok={msg}.+Rev%C3%ADsalo+y+af%C3%ADnalo", status_code=303)
 
 
 @app.post("/importar/{import_id}/descartar")
