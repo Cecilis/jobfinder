@@ -2,7 +2,7 @@
 {% block title %}Mi data · JobFinder{% endblock %}
 {% set t = tab or 'personal' %}
 
-{% macro simple_item(item, table, fields, t) %}
+{% macro simple_item(item, table, fields, t, wide=[]) %}
 <form class="card item" method="post" action="/seccion/{{ table }}/guardar">
   <input type="hidden" name="id" value="{{ item.id }}">
   <input type="hidden" name="tab" value="{{ t }}">
@@ -15,7 +15,7 @@
   </div>
   <div class="row">
     {% for f in fields %}
-    <label>{{ f|replace('_',' ')|title }}<input name="{{ f }}" value="{{ item[f] or '' }}"></label>
+    <label{% if f in wide %} class="wide"{% endif %}>{{ f|replace('_',' ')|title }}<input name="{{ f }}" value="{{ item[f] or '' }}"></label>
     {% endfor %}
   </div>
 </form>
@@ -46,14 +46,14 @@
     <input type="hidden" name="tab" value="personal">
     <div class="card-head"><h2>Datos personales</h2><button class="btn primary small" type="submit">Guardar</button></div>
     <div class="row">
-      <label>Nombre <input name="nombre" value="{{ profile.nombre or '' }}" placeholder="Nombre y apellido"></label>
-      <label>Título profesional <input name="titulo" value="{{ profile.titulo or '' }}" placeholder="Ej. Backend Developer"></label>
+      <label class="wide">Nombre <input name="nombre" value="{{ profile.nombre or '' }}" placeholder="Nombre y apellido"></label>
+      <label class="wide">Título profesional <input name="titulo" value="{{ profile.titulo or '' }}" placeholder="Ej. Backend Developer"></label>
       <label>Email <input name="email" value="{{ profile.email or '' }}"></label>
       <label>Teléfono <input name="telefono" value="{{ profile.telefono or '' }}"></label>
       <label>Ubicación <input name="ubicacion" value="{{ profile.ubicacion or '' }}"></label>
-      <label>LinkedIn <input name="linkedin" value="{{ profile.linkedin or '' }}"></label>
-      <label>GitHub <input name="github" value="{{ profile.github or '' }}"></label>
-      <label>Web <input name="web" value="{{ profile.web or '' }}"></label>
+      <label class="wide">LinkedIn <input name="linkedin" value="{{ profile.linkedin or '' }}"></label>
+      <label class="wide">GitHub <input name="github" value="{{ profile.github or '' }}"></label>
+      <label class="wide">Web <input name="web" value="{{ profile.web or '' }}"></label>
     </div>
     <label>Resumen profesional <span class="hint">palabras concretas: años, stack, tipo de proyectos</span>
       <textarea name="resumen" rows="3">{{ profile.resumen or '' }}</textarea>
@@ -77,8 +77,8 @@
       </div>
     </div>
     <div class="row">
-      <label>Cargo <input name="cargo" value="{{ e.cargo or '' }}"></label>
-      <label>Empresa <input name="empresa" value="{{ e.empresa or '' }}"></label>
+      <label class="wide">Cargo <input name="cargo" value="{{ e.cargo or '' }}"></label>
+      <label class="wide">Empresa <input name="empresa" value="{{ e.empresa or '' }}"></label>
       <label>Ubicación <input name="ubicacion" value="{{ e.ubicacion or '' }}"></label>
       <label>Modalidad <input name="modalidad" value="{{ e.modalidad or '' }}" placeholder="Remoto / Híbrido"></label>
       <label>Desde <input name="fecha_inicio" value="{{ e.fecha_inicio or '' }}" placeholder="2021-03"></label>
@@ -101,7 +101,7 @@
     <form method="post" action="/seccion/experiencia/guardar">
       <input type="hidden" name="tab" value="experiencia">
       <div class="row">
-        <label>Cargo <input name="cargo"></label><label>Empresa <input name="empresa"></label>
+        <label class="wide">Cargo <input name="cargo"></label><label class="wide">Empresa <input name="empresa"></label>
         <label>Ubicación <input name="ubicacion"></label><label>Modalidad <input name="modalidad"></label>
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
@@ -130,8 +130,8 @@
       </div>
     </div>
     <div class="row">
-      <label>Nombre <input name="nombre" value="{{ p.nombre or '' }}"></label>
-      <label>URL <input name="url" value="{{ p.url or '' }}" placeholder="https://github.com/..."></label>
+      <label class="wide">Nombre <input name="nombre" value="{{ p.nombre or '' }}"></label>
+      <label class="wide">URL <input name="url" value="{{ p.url or '' }}" placeholder="https://github.com/..."></label>
       <label>Desde <input name="fecha_inicio" value="{{ p.fecha_inicio or '' }}" placeholder="2024-01"></label>
       <label>Hasta <input name="fecha_fin" value="{{ p.fecha_fin or '' }}" placeholder="2024-06"></label>
     </div>
@@ -148,7 +148,7 @@
     <form method="post" action="/seccion/proyecto/guardar">
       <input type="hidden" name="tab" value="proyectos">
       <div class="row">
-        <label>Nombre <input name="nombre"></label><label>URL <input name="url"></label>
+        <label class="wide">Nombre <input name="nombre"></label><label class="wide">URL <input name="url"></label>
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
       <label class="check"><input type="checkbox" name="destacado" value="1"> Destacar siempre en el CV</label>
@@ -161,12 +161,12 @@
 </section>
 
 <section class="tab-panel" data-tab="educacion">
-  {% for item in educacion %}{{ simple_item(item, 'educacion', ['titulo','institucion','fecha_inicio','fecha_fin'], 'educacion') }}{% endfor %}
+  {% for item in educacion %}{{ simple_item(item, 'educacion', ['titulo','institucion','fecha_inicio','fecha_fin'], 'educacion', ['titulo','institucion']) }}{% endfor %}
   <details class="card add"><summary>Agregar educación</summary>
     <form method="post" action="/seccion/educacion/guardar">
       <input type="hidden" name="tab" value="educacion">
       <div class="row">
-        <label>Título <input name="titulo"></label><label>Institución <input name="institucion"></label>
+        <label class="wide">Título <input name="titulo"></label><label class="wide">Institución <input name="institucion"></label>
         <label>Desde <input name="fecha_inicio"></label><label>Hasta <input name="fecha_fin"></label>
       </div>
       <label>Descripción <textarea name="descripcion" rows="2"></textarea></label>
@@ -200,13 +200,13 @@
 </section>
 
 <section class="tab-panel" data-tab="certs">
-  {% for item in certificaciones %}{{ simple_item(item, 'certificacion', ['nombre','emisor','fecha','url'], 'certs') }}{% endfor %}
+  {% for item in certificaciones %}{{ simple_item(item, 'certificacion', ['nombre','emisor','fecha','url'], 'certs', ['nombre','url']) }}{% endfor %}
   <details class="card add"><summary>Agregar certificación</summary>
     <form method="post" action="/seccion/certificacion/guardar">
       <input type="hidden" name="tab" value="certs">
       <div class="row">
-        <label>Nombre <input name="nombre"></label><label>Emisor <input name="emisor"></label>
-        <label>Fecha <input name="fecha"></label><label>URL <input name="url"></label>
+        <label class="wide">Nombre <input name="nombre"></label><label>Emisor <input name="emisor"></label>
+        <label>Fecha <input name="fecha"></label><label class="wide">URL <input name="url"></label>
       </div>
       <button class="btn primary" type="submit">Agregar</button>
     </form>

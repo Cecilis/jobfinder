@@ -4,6 +4,30 @@
 const flash = document.querySelector('.flash');
 if (flash) setTimeout(() => flash.classList.add('hide'), 4500);
 
+// Ajusta la altura de las textareas para ver todo su contenido sin scroll interno.
+function growTextarea(area) {
+  if (!area || area.offsetParent === null) return;
+  const borders = area.offsetHeight - area.clientHeight;
+  area.style.height = 'auto';
+  area.style.height = (area.scrollHeight + borders + 2) + 'px';
+}
+
+function growVisibleTextareas(root = document) {
+  root.querySelectorAll('textarea').forEach(growTextarea);
+}
+
+(function autoGrow() {
+  document.addEventListener('input', (event) => {
+    if (event.target instanceof HTMLTextAreaElement) growTextarea(event.target);
+  });
+  document.addEventListener('toggle', (event) => {
+    if (event.target instanceof HTMLDetailsElement) growVisibleTextareas(event.target);
+  }, true);
+  window.addEventListener('resize', () => growVisibleTextareas());
+  window.addEventListener('load', () => growVisibleTextareas());
+  growVisibleTextareas();
+})();
+
 // Al enviar un formulario: bloquea los botones de esa acción y muestra un loader.
 (function submitLoader() {
   document.addEventListener('submit', (event) => {
@@ -57,6 +81,7 @@ if (flash) setTimeout(() => flash.classList.add('hide'), 4500);
       if (on) encontrado = true;
     });
     paneles.forEach(p => { p.hidden = p.dataset.tab !== id; });
+    growVisibleTextareas();
     if (escribirUrl && encontrado) {
       const u = new URL(location.href);
       u.searchParams.set('tab', id);

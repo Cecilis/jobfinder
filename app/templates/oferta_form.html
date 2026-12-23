@@ -26,9 +26,9 @@
     <form method="post" action="/postulaciones/guardar" id="oferta-form">
       {% if oferta %}<input type="hidden" name="id" value="{{ oferta.id }}">{% endif %}
       <div class="row">
-        <label>Cargo <input name="titulo" value="{{ oferta.titulo if oferta }}" required></label>
-        <label>Empresa <input name="empresa" value="{{ oferta.empresa if oferta }}"></label>
-        <label>URL <input name="url" value="{{ oferta.url if oferta }}"></label>
+        <label class="wide">Cargo <input name="titulo" value="{{ oferta.titulo if oferta }}" required></label>
+        <label class="wide">Empresa <input name="empresa" value="{{ oferta.empresa if oferta }}"></label>
+        <label class="wide">URL <input name="url" value="{{ oferta.url if oferta }}"></label>
         <label>Fecha y hora <input name="fecha_publicacion" value="{{ oferta.fecha_publicacion if oferta }}" placeholder="2026-03-14 09:30"></label>
         <label>Modalidad
           <select name="modalidad">

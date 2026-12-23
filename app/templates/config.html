@@ -26,20 +26,20 @@
       <div class="row">
         <label>API key <input type="password" name="openai_key" value="{{ config.openai.api_key }}"></label>
         <label>Modelo <input name="openai_model" value="{{ config.openai.model }}"></label>
-        <label>Base URL <input name="openai_base" value="{{ config.openai.base_url }}"></label>
+        <label class="wide">Base URL <input name="openai_base" value="{{ config.openai.base_url }}"></label>
       </div>
     </fieldset>
     <fieldset><legend>Anthropic</legend>
       <div class="row">
         <label>API key <input type="password" name="anthropic_key" value="{{ config.anthropic.api_key }}"></label>
         <label>Modelo <input name="anthropic_model" value="{{ config.anthropic.model }}"></label>
-        <label>Base URL <input name="anthropic_base" value="{{ config.anthropic.base_url }}"></label>
+        <label class="wide">Base URL <input name="anthropic_base" value="{{ config.anthropic.base_url }}"></label>
       </div>
     </fieldset>
     <fieldset><legend>Ollama</legend>
       <div class="row">
         <label>Modelo <input name="ollama_model" value="{{ config.ollama.model }}"></label>
-        <label>Base URL <input name="ollama_base" value="{{ config.ollama.base_url }}"></label>
+        <label class="wide">Base URL <input name="ollama_base" value="{{ config.ollama.base_url }}"></label>
       </div>
     </fieldset>
   </form>

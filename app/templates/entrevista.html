@@ -25,8 +25,8 @@
       <input type="hidden" name="proyecto_id" value="{{ proyecto.id }}">
       <input type="hidden" name="oferta_id" value="0">
     {% else %}
-      <label style="margin:0">Oferta (opcional)
-        <select name="oferta_id" style="width:auto;min-width:220px">
+      <label class="inline-field">Oferta (opcional)
+        <select name="oferta_id">
           <option value="0">Sin oferta concreta</option>
           {% for o in ofertas %}<option value="{{ o.id }}" {{ 'selected' if oferta and oferta.id == o.id }}>{{ o.titulo or 'Oferta ' ~ o.id }}</option>{% endfor %}
         </select>
